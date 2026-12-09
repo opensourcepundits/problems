@@ -23,7 +23,7 @@
   --color-danger-400:var(--color-alarm-400);--color-danger-950:var(--color-alarm-950);
   
   /* Categories — marker fills (glyph is ink-0 except SOS) */
-  --color-cat-fire:#ff8a3d;--color-cat-looting:#b48cff;--color-cat-casualty:#ff6fa8;--color-cat-accident:#3fd0c9;--color-cat-roadblock:#f2c94c;--color-cat-flood:#4ea8ff;--color-cat-sos:#dc2626;--color-cat-other:#9aa4b2;
+  --color-cat-fire:#ff8a3d;--color-cat-looting:#b48cff;--color-cat-casualty:#ff6fa8;--color-cat-accident:#3fd0c9;--color-cat-roadblock:#f2c94c;--color-cat-flood:#4ea8ff;--color-cat-structural-collapse:#c9a98d;--color-cat-power-outage:#b8e04b;--color-cat-sos:#dc2626;--color-cat-other:#9aa4b2;
   --color-cat-glyph:#07090c;
   /* Severity — 4 steps */
   --color-sev-low:#7fb2d9;--color-sev-medium:#f5b83d;--color-sev-high:#ff7a3d;--color-sev-critical:#ff4d4d;

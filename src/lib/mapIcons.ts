@@ -2,6 +2,7 @@
 // added at pixelRatio 2 (32 css px base); MapLibre's icon-size scales them by severity.
 import type { Map } from 'maplibre-gl';
 import {
+	Building2,
 	CarFront,
 	Check,
 	CircleDot,
@@ -12,6 +13,7 @@ import {
 	Store,
 	Waves,
 	X,
+	ZapOff,
 	type IconNode
 } from 'lucide';
 import type { Category, Status } from '$lib/types';
@@ -27,6 +29,8 @@ export const GLYPH: Record<Category, IconNode> = {
 	accident: CarFront,
 	roadblock: Construction,
 	flood: Waves,
+	structural_collapse: Building2,
+	power_outage: ZapOff,
 	sos: Siren,
 	other: CircleDot
 };

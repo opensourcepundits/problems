@@ -14,6 +14,8 @@ export const CATEGORY_META: Record<Category, { label: string; icon: string; colo
 	accident: { label: 'Accident', icon: 'CarFront', color: '#3fd0c9' },
 	roadblock: { label: 'Roadblock', icon: 'Construction', color: '#f2c94c' },
 	flood: { label: 'Flood', icon: 'Waves', color: '#4ea8ff' },
+	structural_collapse: { label: 'Structural Collapse', icon: 'Building2', color: '#c9a98d' },
+	power_outage: { label: 'Power Outage', icon: 'ZapOff', color: '#b8e04b' },
 	sos: { label: 'SOS', icon: 'Siren', color: '#dc2626' },
 	other: { label: 'Other', icon: 'CircleDot', color: '#9aa4b2' }
 };

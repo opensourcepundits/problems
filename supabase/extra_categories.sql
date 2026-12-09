@@ -1,11 +1,13 @@
 -- Run once in the Supabase SQL Editor (safe to re-run).
--- Adds 'flood' to public.incident_category (and ensures 'roadblock' exists)
--- and updates whichever public.create_incident overload is currently installed.
+-- Adds 'flood', 'structural_collapse', and 'power_outage' (and ensures 'roadblock' exists)
+-- in public.incident_category, and updates whichever public.create_incident overload is installed.
 
 begin;
 
 alter type public.incident_category add value if not exists 'roadblock';
 alter type public.incident_category add value if not exists 'flood';
+alter type public.incident_category add value if not exists 'structural_collapse';
+alter type public.incident_category add value if not exists 'power_outage';
 
 do $migration$
 begin
@@ -39,7 +41,7 @@ begin
         if p_lat is null or p_lng is null or p_lat < -90 or p_lat > 90 or p_lng < -180 or p_lng > 180 then
           raise exception 'invalid coordinates' using errcode = '22023';
         end if;
-        if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'sos', 'other') then
+        if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other') then
           raise exception 'invalid category' using errcode = '22023';
         end if;
         if p_severity not in ('low', 'medium', 'high', 'critical') then
@@ -120,7 +122,7 @@ begin
         if p_lat is null or p_lng is null or p_lat < -90 or p_lat > 90 or p_lng < -180 or p_lng > 180 then
           raise exception 'invalid coordinates' using errcode = '22023';
         end if;
-        if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'sos', 'other') then
+        if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other') then
           raise exception 'invalid category' using errcode = '22023';
         end if;
         if p_severity not in ('low', 'medium', 'high', 'critical') then
@@ -195,7 +197,7 @@ begin
         if p_lat is null or p_lng is null or p_lat < -90 or p_lat > 90 or p_lng < -180 or p_lng > 180 then
           raise exception 'invalid coordinates' using errcode = '22023';
         end if;
-        if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'sos', 'other') then
+        if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other') then
           raise exception 'invalid category' using errcode = '22023';
         end if;
         if p_severity not in ('low', 'medium', 'high', 'critical') then
