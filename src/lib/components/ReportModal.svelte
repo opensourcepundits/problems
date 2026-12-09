@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Camera, Check, Link, LoaderCircle, LocateFixed, MapPin, MapPinOff, RotateCcw, Send, X } from 'lucide-svelte';
 	import { onDestroy, type Snippet } from 'svelte';
+	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { createIncident, currentPosition, RateLimitError, uploadEvidence } from '$lib/api';
 	import { t } from '$lib/i18n/index.svelte';
 	import { prepareMedia } from '$lib/media';
@@ -198,7 +199,7 @@
 				<span class="num text-micro font-bold text-fg-tertiary">{step}</span>{heading}
 			</h3>
 			{#if aside}
-				<span class="text-caption {tone === 'alarm' ? 'text-alarm-400' : 'num text-fg-tertiary'}">{aside}</span>
+				<span class="text-caption {tone === 'alarm' ? 'text-fg-danger' : 'num text-fg-tertiary'}">{aside}</span>
 			{/if}
 		</header>
 		{@render content()}
@@ -212,13 +213,13 @@
 			{#if count}<span class="num text-micro font-medium text-fg-tertiary">{count}</span>{/if}
 		</span>
 		{@render input()}
-		{#if error}<span class="text-caption text-alarm-400">{error}</span>{/if}
+		{#if error}<span class="text-caption text-fg-danger">{error}</span>{/if}
 	</label>
 {/snippet}
 
 {#snippet success()}
 	<div class="flex flex-col items-center gap-3 px-5 py-8 text-center">
-		<span class="grid h-16 w-16 place-items-center rounded-full bg-[rgba(62,207,142,.16)] text-success-400">
+		<span class="grid h-16 w-16 place-items-center rounded-full bg-success-tint text-fg-success">
 			<Check size={32} strokeWidth={3} />
 		</span>
 		<p class="text-title font-bold">{t('on_map_now')}</p>
@@ -231,7 +232,12 @@
 {/snippet}
 
 {#snippet categoryPicker()}
-	<div role="radiogroup" aria-label={t('q1')} class="grid grid-cols-3 gap-2">
+	<div
+		use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'both' }}
+		role="radiogroup"
+		aria-label={t('q1')}
+		class="grid grid-cols-3 gap-2"
+	>
 		{#each pickable as item (item)}
 			{@const on = item === category}
 			{@const Glyph = CATEGORY_ICON[item]}
@@ -260,7 +266,12 @@
 
 {#snippet severityPicker()}
 	<div>
-		<div role="radiogroup" aria-label={t('q2')} class="grid grid-cols-4 gap-1 rounded-[14px] border border-line-subtle bg-surface-raised p-[3px]">
+		<div
+			use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'horizontal' }}
+			role="radiogroup"
+			aria-label={t('q2')}
+			class="grid grid-cols-4 gap-1 rounded-[14px] border border-line-subtle bg-surface-raised p-[3px]"
+		>
 			{#each SEVERITIES as item (item)}
 				{@const on = item === severity}
 				<button
@@ -285,7 +296,7 @@
 {/snippet}
 
 {#snippet locationCard()}
-	<div class="overflow-hidden rounded-lg border bg-surface-raised {locationError ? 'border-[rgba(255,107,107,.5)]' : 'border-line-subtle'}">
+	<div class="overflow-hidden rounded-lg border bg-surface-raised {locationError ? 'border-line-danger' : 'border-line-subtle'}">
 		<div class="relative {hasLocation ? 'h-[132px]' : 'h-[88px]'}">
 			{#if hasLocation && lat !== null && lng !== null}
 				<MiniMap {lng} {lat} theme={chrome.theme} />
@@ -311,7 +322,7 @@
 					</p>
 				</div>
 			{:else if locationError}
-				<p class="text-label font-normal text-alarm-400">{locationError}</p>
+				<p class="text-label font-normal text-fg-danger">{locationError}</p>
 			{:else}
 				<p class="text-label font-normal text-fg-secondary">{t('add_where')}</p>
 			{/if}
@@ -330,7 +341,7 @@
 {#snippet mediaStrip()}
 	<div class="noscroll flex gap-2 overflow-x-auto">
 		{#each previews as preview, index (preview.url)}
-			<div class="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-md border border-line-subtle bg-ink-250">
+			<div class="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-md border border-line-subtle bg-surface-raised">
 				{#if preview.video}
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video class="h-full w-full object-cover" src={preview.url} muted playsinline></video>
@@ -341,7 +352,7 @@
 					type="button"
 					aria-label={t('remove')}
 					title={t('remove')}
-					class="absolute top-0.5 right-0.5 grid h-7 w-7 place-items-center rounded-sm border border-[rgba(255,255,255,.12)] bg-[rgba(7,9,12,.66)] text-white"
+					class="absolute top-0.5 right-0.5 grid h-8 w-8 place-items-center rounded-sm border border-line-media-ctrl bg-surface-media-ctrl text-fg-on-media"
 					onclick={() => removePreview(index)}
 				>
 					<X size={16} />
@@ -395,10 +406,11 @@
 			{#snippet titleInput()}
 				<input
 					class="h-12 w-full rounded-md border bg-surface-input px-3.5 text-body text-fg outline-none placeholder:text-fg-tertiary focus:shadow-[0_0_0_3px_var(--accent-tint-strong)] {tried && !title.trim()
-						? 'border-alarm-400'
+						? 'border-line-danger'
 						: 'border-line-input focus:border-[var(--border-focus)]'}"
 					bind:value={title}
 					maxlength="160"
+					aria-required="true"
 					aria-invalid={tried && !title.trim() ? true : undefined}
 					placeholder={t('title_ph')}
 				/>
@@ -430,7 +442,7 @@
 						<Link size={18} class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-fg-tertiary" />
 						<input
 							class="h-12 w-full rounded-md border bg-surface-input pr-3.5 pl-10 text-body text-fg outline-none placeholder:text-fg-tertiary focus:shadow-[0_0_0_3px_var(--accent-tint-strong)] {sourceInvalid && (sourceTouched || tried)
-								? 'border-alarm-400'
+								? 'border-line-danger'
 								: 'border-line-input focus:border-[var(--border-focus)]'}"
 							type="url"
 							inputmode="url"
@@ -468,7 +480,7 @@
 				{phase === 'submitting' ? t('sending_report') : phase === 'error' ? t('try_again') : t('send_report')}
 			</Button>
 			{#if tried && missing.length}
-				<p role="alert" class="text-center text-caption text-alarm-400">
+				<p role="alert" class="text-center text-caption text-fg-danger">
 					{t('still_needed', { list: missing.map((key) => t(`need_${key}`)).join(', ') })}
 				</p>
 			{:else}
@@ -483,9 +495,12 @@
 		<div class="fixed inset-0 z-50 grid place-items-center bg-[var(--scrim)] p-6">
 			<button type="button" tabindex="-1" aria-label={t('close')} class="absolute inset-0 cursor-default" onclick={onClose}></button>
 			<div
+				use:dialogTrap={{ onClose, initialFocus: 'container' }}
 				role="dialog"
+				aria-modal="true"
 				aria-label={t('report_title')}
-				class="rise relative flex max-h-full w-[560px] max-w-full flex-col overflow-hidden rounded-xl border border-line-strong bg-surface-sheet shadow-pop"
+				tabindex="-1"
+				class="rise relative flex max-h-full w-[560px] max-w-full flex-col overflow-hidden rounded-xl border border-line-strong bg-surface-sheet shadow-pop outline-none"
 			>
 				{@render header()}
 				<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">

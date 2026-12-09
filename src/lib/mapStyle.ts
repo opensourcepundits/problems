@@ -14,16 +14,12 @@ export const LABEL_FONT = ['Noto Sans Bold'];
 
 type Loose = Record<string, unknown>;
 
-/** Fetch the style and push it further into the background so markers and zones own the colour. */
-export async function lanternStyle(theme: MapTheme = 'dark'): Promise<StyleSpecification> {
-	let style: StyleSpecification;
-	try {
-		const response = await fetch(STYLE_URL[theme]);
-		if (!response.ok) throw new Error(`Style request failed: ${response.status}`);
-		style = await response.json();
-	} catch {
-		return rasterFallback(theme);
-	}
+const styleCache = new Map<MapTheme, Promise<StyleSpecification>>();
+
+async function loadLanternStyle(theme: MapTheme): Promise<StyleSpecification> {
+	const response = await fetch(STYLE_URL[theme]);
+	if (!response.ok) throw new Error(`Style request failed: ${response.status}`);
+	const style = (await response.json()) as StyleSpecification;
 	const dark = theme === 'dark';
 	for (const layer of style.layers) {
 		const id = layer.id;
@@ -46,6 +42,23 @@ export async function lanternStyle(theme: MapTheme = 'dark'): Promise<StyleSpeci
 		}
 	}
 	return style;
+}
+
+/** Fetch and cache the style, pushing it further into the background so markers and zones own the colour. */
+export async function lanternStyle(theme: MapTheme = 'dark'): Promise<StyleSpecification> {
+	let pending = styleCache.get(theme);
+	if (!pending) {
+		pending = loadLanternStyle(theme).catch((cause) => {
+			styleCache.delete(theme);
+			throw cause;
+		});
+		styleCache.set(theme, pending);
+	}
+	try {
+		return structuredClone(await pending);
+	} catch {
+		return rasterFallback(theme);
+	}
 }
 
 /** Used when the vector style cannot be fetched (offline with an empty cache). */

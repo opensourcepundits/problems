@@ -8,7 +8,7 @@
 	import { addIncidentIcons, DRAFT_ICON, GLYPH, iconSvg } from '$lib/mapIcons';
 	import { LABEL_FONT, lanternStyle, type MapTheme } from '$lib/mapStyle';
 	import { squareGrid } from '$lib/squares';
-	import { CATEGORY_META, MAP, SEVERITY_META } from '$lib/tokens';
+	import { CATEGORY_META, mapPalette, SEVERITY_META } from '$lib/tokens';
 	import { isCategory, isSeverity, type Incident, type TileBounds, type Viewport } from '$lib/types';
 	import { chrome, pushToast } from '$lib/ui.svelte';
 	import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
@@ -81,23 +81,31 @@
 
 	const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 	const zoneCount: ExpressionSpecification = ['to-number', ['get', 'total_count']];
-	const zoneFill: ExpressionSpecification = [
-		'step',
-		zoneCount,
-		'rgba(0,0,0,0)',
-		...MAP.heat.flatMap(([at, color]) => [at, color])
-	] as unknown as ExpressionSpecification;
-	const severityRing: ExpressionSpecification = [
-		'match',
-		['get', 'maxSev'],
-		4,
-		SEVERITY_META.critical.color,
-		3,
-		SEVERITY_META.high.color,
-		2,
-		SEVERITY_META.medium.color,
-		SEVERITY_META.low.color
-	];
+
+	function zoneFillFor(activeTheme: MapTheme): ExpressionSpecification {
+		const palette = mapPalette(activeTheme);
+		return [
+			'step',
+			zoneCount,
+			'rgba(0,0,0,0)',
+			...palette.heat.flatMap(([at, color]) => [at, color])
+		] as unknown as ExpressionSpecification;
+	}
+
+	function severityRingFor(activeTheme: MapTheme): ExpressionSpecification {
+		const sev = mapPalette(activeTheme).severity;
+		return [
+			'match',
+			['get', 'maxSev'],
+			4,
+			sev.critical,
+			3,
+			sev.high,
+			2,
+			sev.medium,
+			sev.low
+		];
+	}
 
 	function collection(): FeatureCollection<Point> {
 		return {
@@ -168,7 +176,7 @@
 	function categoryTileHtml(category: string, size: number, radius: number) {
 		const key = isCategory(category) ? category : 'other';
 		const sos = key === 'sos';
-		return `<span style="width:${size}px;height:${size}px;border-radius:${sos ? size / 2 : radius}px;background:${CATEGORY_META[key].color};color:${sos ? '#fff' : 'var(--color-cat-glyph)'};display:grid;place-items:center;flex-shrink:0">${iconSvg(GLYPH[key], Math.round(size * 0.58), 2.5)}</span>`;
+		return `<span style="width:${size}px;height:${size}px;border-radius:${sos ? size / 2 : radius}px;background:${CATEGORY_META[key].color};color:${sos ? 'var(--text-on-alarm)' : 'var(--color-cat-glyph)'};display:grid;place-items:center;flex-shrink:0">${iconSvg(GLYPH[key], Math.round(size * 0.58), 2.5)}</span>`;
 	}
 
 	function setZoneState(id: number | null, key: 'hover' | 'selected', value: boolean) {
@@ -189,22 +197,23 @@
 	}
 
 	/** Adds every Lantern source and layer. Runs on the first load and after each theme swap. */
-	function install(local: Map) {
-		addIncidentIcons(local);
+	function install(local: Map, activeTheme: MapTheme) {
+		const palette = mapPalette(activeTheme);
+		addIncidentIcons(local, activeTheme);
 		local.addSource('zones', { type: 'geojson', data: squareGrid(incidents, cellKm) });
-		local.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': zoneFill, 'fill-opacity': 1 } });
+		local.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': zoneFillFor(activeTheme), 'fill-opacity': 1 } });
 		local.addLayer({
 			id: 'zones-line',
 			type: 'line',
 			source: 'zones',
-			paint: { 'line-color': ['case', ['>', zoneCount, 0], MAP.heatLine, MAP.heatLineEmpty], 'line-width': 1 }
+			paint: { 'line-color': ['case', ['>', zoneCount, 0], palette.heatLine, palette.heatLineEmpty], 'line-width': 1 }
 		});
 		local.addLayer({
 			id: 'zones-hover',
 			type: 'line',
 			source: 'zones',
 			paint: {
-				'line-color': MAP.zoneHover,
+				'line-color': palette.zoneHover,
 				'line-width': 2,
 				'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 1, 0]
 			}
@@ -214,7 +223,7 @@
 			type: 'line',
 			source: 'zones',
 			paint: {
-				'line-color': MAP.zoneSelected,
+				'line-color': palette.zoneSelected,
 				'line-width': 2,
 				'line-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0]
 			}
@@ -224,7 +233,7 @@
 			id: 'focus-line',
 			type: 'line',
 			source: 'focus',
-			paint: { 'line-color': MAP.zoneSelected, 'line-width': 2, 'line-dasharray': [2, 1.5] }
+			paint: { 'line-color': palette.zoneSelected, 'line-width': 2, 'line-dasharray': [2, 1.5] }
 		});
 
 		local.addSource('incidents', {
@@ -245,7 +254,7 @@
 			type: 'circle',
 			source: 'incidents',
 			filter: ['all', loose, ['==', ['get', 'severity'], 'critical'], live],
-			paint: { 'circle-radius': 28, 'circle-color': MAP.criticalRing, 'circle-opacity': 0.25, 'circle-blur': 0.6 }
+			paint: { 'circle-radius': 28, 'circle-color': palette.criticalRing, 'circle-opacity': 0.25, 'circle-blur': 0.6 }
 		});
 		local.addLayer({
 			id: 'critical-ring',
@@ -255,7 +264,7 @@
 			paint: {
 				'circle-radius': 22,
 				'circle-color': 'rgba(0,0,0,0)',
-				'circle-stroke-color': MAP.criticalRing,
+				'circle-stroke-color': palette.criticalRing,
 				'circle-stroke-width': 2
 			}
 		});
@@ -268,7 +277,7 @@
 				paint: {
 					'circle-radius': 20,
 					'circle-color': 'rgba(0,0,0,0)',
-					'circle-stroke-color': MAP.sosHalo,
+					'circle-stroke-color': palette.sosHalo,
 					'circle-stroke-width': 3,
 					'circle-stroke-opacity': 0
 				}
@@ -280,10 +289,10 @@
 			source: 'incidents',
 			filter: ['has', 'point_count'],
 			paint: {
-				'circle-color': MAP.clusterFill,
+				'circle-color': palette.clusterFill,
 				'circle-radius': ['step', ['get', 'point_count'], 19, 10, 23, 50, 28],
 				'circle-stroke-width': 3,
-				'circle-stroke-color': ['case', ['>', ['get', 'sos'], 0], MAP.sos, severityRing]
+				'circle-stroke-color': ['case', ['>', ['get', 'sos'], 0], palette.sos, severityRingFor(activeTheme)]
 			}
 		});
 		local.addLayer({
@@ -293,8 +302,8 @@
 			filter: ['all', ['has', 'point_count'], ['>', ['get', 'sos'], 0]],
 			paint: {
 				'circle-radius': 6,
-				'circle-color': MAP.sos,
-				'circle-stroke-color': MAP.clusterFill,
+				'circle-color': palette.sos,
+				'circle-stroke-color': palette.clusterFill,
 				'circle-stroke-width': 2,
 				'circle-translate': [14, -14]
 			}
@@ -310,7 +319,7 @@
 				'text-size': 14,
 				'text-allow-overlap': true
 			},
-			paint: { 'text-color': MAP.clusterText }
+			paint: { 'text-color': palette.clusterText }
 		});
 		local.addLayer({
 			id: 'unclustered',
@@ -351,26 +360,6 @@
 		syncVisibility();
 	}
 
-	function pulse(local: Map) {
-		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (reduced) return;
-		let last = 0;
-		const tick = (now: number) => {
-			pulseFrame = requestAnimationFrame(tick);
-			if (now - last < 33 || !ready || interaction.showZones) return;
-			if (!incidents.some((incident) => incident.is_sos)) return;
-			last = now;
-			for (const [id, offset] of [['sos-pulse-a', 0], ['sos-pulse-b', 800]] as const) {
-				if (!local.getLayer(id)) continue;
-				const phase = ((now + offset) % 1600) / 1600;
-				const eased = 1 - Math.pow(1 - phase, 3);
-				local.setPaintProperty(id, 'circle-radius', 18 + eased * 20);
-				local.setPaintProperty(id, 'circle-stroke-opacity', 0.55 * (1 - phase));
-			}
-		};
-		pulseFrame = requestAnimationFrame(tick);
-	}
-
 	onMount(() => {
 		const node = container;
 		if (!node) return;
@@ -407,13 +396,12 @@
 
 			local.on('style.load', () => {
 				if (!local) return;
-				install(local);
+				install(local, loadedTheme ?? initialTheme);
 				if (focusBounds && focusNonce !== seenFocus) {
 					seenFocus = focusNonce;
 					local.fitBounds(focusBounds, { padding: fitPadding(), maxZoom: 13, duration: 0 });
 				}
 			});
-			pulse(local);
 
 			local.on('moveend', () => {
 				if (!local) return;
@@ -517,7 +505,7 @@
 						<div style="min-width:0">
 							<p class="text-body-sm font-bold text-fg" style="line-height:20px">${escapeHtml(String(props.title ?? ''))}</p>
 							<div class="text-caption text-fg-tertiary" style="margin-top:6px;display:flex;align-items:center;gap:8px;font-weight:400">
-								<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 8px;border-radius:8px;border:1px solid ${critical ? 'rgba(255,77,77,.45)' : 'var(--border-subtle)'};background:${critical ? 'var(--alarm-tint)' : 'var(--surface-raised)'};color:${critical ? 'var(--color-alarm-400)' : 'var(--text-primary)'}">${meterHtml(meta.rank, `var(--color-sev-${severity})`)}${escapeHtml(t(`sev_${severity}`))}</span>
+								<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 8px;border-radius:8px;border:1px solid ${critical ? 'var(--border-danger)' : 'var(--border-subtle)'};background:${critical ? 'var(--alarm-tint)' : 'var(--surface-raised)'};color:${critical ? 'var(--text-danger)' : 'var(--text-primary)'}">${meterHtml(meta.rank, `var(--color-sev-${severity})`)}${escapeHtml(t(`sev_${severity}`))}</span>
 								${escapeHtml(timeAgo(String(props.created_at)))}
 							</div>
 						</div>
@@ -602,9 +590,32 @@
 	});
 
 	$effect(() => {
+		const hasSos = incidents.some((incident) => incident.is_sos);
+		if (!ready || !map || showZones || !hasSos) return;
+		const local = map;
+		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+		if (mq.matches) return;
+		let last = 0;
+		const tick = (now: number) => {
+			pulseFrame = requestAnimationFrame(tick);
+			if (now - last < 33) return;
+			last = now;
+			for (const [id, offset] of [['sos-pulse-a', 0], ['sos-pulse-b', 800]] as const) {
+				if (!local.getLayer(id)) continue;
+				const phase = ((now + offset) % 1600) / 1600;
+				const eased = 1 - Math.pow(1 - phase, 3);
+				local.setPaintProperty(id, 'circle-radius', 18 + eased * 20);
+				local.setPaintProperty(id, 'circle-stroke-opacity', 0.55 * (1 - phase));
+			}
+		};
+		pulseFrame = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(pulseFrame);
+	});
+
+	$effect(() => {
 		const km = cellKm;
 		const rows = incidents;
-		if (!ready) return;
+		if (!ready || !showZones) return;
 		source('zones')?.setData(squareGrid(rows, km));
 		popup?.remove();
 	});

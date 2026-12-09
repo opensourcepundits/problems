@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { ExternalLink, Eye, EyeOff, Lock, LogOut } from 'lucide-svelte';
+	import { rovingGroup } from '$lib/actions/a11y';
 	import AlertTag from '$lib/components/ui/AlertTag.svelte';
 	import AppHeader from '$lib/components/ui/AppHeader.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -72,7 +74,6 @@
 
 	const input =
 		'h-12 w-full rounded-md border border-line-input bg-surface-input px-3.5 text-body text-fg outline-none placeholder:text-fg-tertiary focus:border-[var(--border-focus)] focus:shadow-[0_0_0_3px_var(--accent-tint-strong)]';
-	const grid = 'grid grid-cols-[minmax(0,1fr)_130px_120px_130px_80px_100px_150px] gap-3';
 </script>
 
 <svelte:head>
@@ -83,7 +84,7 @@
 	<AppHeader title="Admin">
 		{#snippet right()}
 			{#if data.authed}
-				<form method="POST" action="?/logout">
+				<form method="POST" action="?/logout" use:enhance>
 					<Button variant="ghost" type="submit" icon={LogOut}>Sign out</Button>
 				</form>
 			{/if}
@@ -93,6 +94,7 @@
 	<div class="min-h-0 flex-1 overflow-y-auto">
 		{#if !data.configured}
 			<div class="mx-auto max-w-[720px] px-3 py-4">
+				<h1 class="mb-3 text-title-lg font-heavy">Admin</h1>
 				<Notice tone="warning" title="Admin is not configured">
 					Set ADMIN_USERNAME, ADMIN_PASSWORD and SUPABASE_SECRET_KEY in the server environment, then run
 					supabase/admin.sql once in the Supabase SQL editor.
@@ -103,6 +105,7 @@
 				<form
 					method="POST"
 					action="?/login"
+					use:enhance
 					class="flex w-full max-w-[380px] flex-col gap-3.5 rounded-xl border border-line-subtle bg-surface-sheet p-5"
 				>
 					<div class="flex items-center gap-3">
@@ -126,6 +129,7 @@
 			</div>
 		{:else}
 			<div class="mx-auto flex max-w-[720px] flex-col gap-3.5 px-3 pt-4 pb-8 lg:max-w-[1120px] lg:px-6 lg:pt-6 lg:pb-10">
+				<h1 class="sr-only">Admin moderation</h1>
 				<section class="rounded-lg border border-line-subtle bg-surface-sheet p-4">
 					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div class="min-w-0">
@@ -143,7 +147,7 @@
 							</Notice>
 						</div>
 					{:else}
-						<form method="POST" action="?/alert" class="mt-4 flex flex-col gap-3.5">
+						<form method="POST" action="?/alert" use:enhance class="mt-4 flex flex-col gap-3.5">
 							<input type="hidden" name="active" value={noticeOn ? 'true' : 'false'} />
 							<input type="hidden" name="severity" value={noticeSeverity} />
 							<SegmentedControl
@@ -171,7 +175,12 @@
 							</label>
 							<div>
 								<p class="mb-1.5 text-label font-bold text-fg-secondary">Severity</p>
-								<div role="radiogroup" aria-label="Severity" class="grid grid-cols-2 gap-1 rounded-[14px] border border-line-subtle bg-surface-raised p-[3px] sm:grid-cols-4">
+								<div
+									use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'horizontal' }}
+									role="radiogroup"
+									aria-label="Severity"
+									class="grid grid-cols-2 gap-1 rounded-[14px] border border-line-subtle bg-surface-raised p-[3px] sm:grid-cols-4"
+								>
 									{#each SEVERITIES as item (item)}
 										{@const on = item === noticeSeverity}
 										<button
@@ -199,12 +208,12 @@
 				</section>
 				<div class="flex flex-wrap items-end justify-between gap-3">
 					<div>
-						<h1 class="text-title-lg font-heavy lg:text-[28px] lg:leading-[34px]">Reports</h1>
+						<h2 class="text-title-lg font-heavy lg:text-[28px] lg:leading-[34px]">Reports</h2>
 						<p class="mt-0.5 text-label font-normal text-fg-tertiary">
 							Hidden reports stay saved and are left off the public map.
 						</p>
 					</div>
-					<input class="{input} !h-11 hidden lg:block lg:w-[280px]" placeholder="Search titles" aria-label="Search titles" bind:value={query} />
+					<input class="{input} !h-11 w-full lg:w-[280px]" placeholder="Search titles" aria-label="Search titles" bind:value={query} />
 				</div>
 				{#if form?.error || data.error}
 					<Notice tone="danger">{form?.error || data.error}</Notice>
@@ -222,7 +231,7 @@
 				/>
 
 				{#snippet toggle(incident: (typeof rows)[number], extra = '')}
-					<form method="POST" action="?/visibility" class={extra}>
+					<form method="POST" action="?/visibility" use:enhance class={extra}>
 						<input type="hidden" name="id" value={incident.id} />
 						<input type="hidden" name="hidden" value={incident.hidden ? 'false' : 'true'} />
 						<Button variant="secondary" size="sm" type="submit" icon={incident.hidden ? Eye : EyeOff}>
@@ -271,30 +280,48 @@
 
 				<!-- Desktop: table -->
 				<div class="hidden overflow-hidden rounded-lg border border-line-subtle bg-surface-sheet lg:block">
-					<div class="{grid} border-b border-line-subtle px-4 py-2.5 text-micro font-bold tracking-caps text-fg-tertiary uppercase">
-						<span>Report</span><span>Category</span><span>Severity</span><span>Status</span><span>Votes</span><span>Reported</span><span class="text-right">Map</span>
-					</div>
-					{#each rows as incident (incident.id)}
-						{@const category = categoryOf(incident)}
-						<div class="{grid} items-center border-b border-line-subtle px-4 py-2.5 last:border-b-0 {incident.hidden ? 'opacity-60' : ''}">
-							<div class="min-w-0">
-								<p class="truncate font-bold">{incident.title}</p>
-								<p class="truncate text-caption text-fg-tertiary">{incident.address_hint || incident.description || ''}</p>
-								{#if incident.source_url}<div class="mt-1">{@render sourceChip(incident.source_url)}</div>{/if}
-							</div>
-							<span class="flex items-center gap-2 text-label font-normal"><CategoryTile {category} size={26} />{CATEGORY_LABEL[category]}</span>
-							<span>{#if isSeverity(incident.severity)}<SeverityBadge severity={incident.severity} />{/if}</span>
-							<span>{#if isStatus(incident.status)}<StatusBadge status={incident.status} />{/if}</span>
-							<span class="num text-label font-normal text-fg-secondary">+{incident.confirm_count} −{incident.deny_count}</span>
-							<span class="text-label font-normal text-fg-secondary" title={new Date(incident.created_at).toLocaleString('en-GB')}>{when(incident.created_at)}</span>
-							<div class="flex items-center justify-end gap-2">
-								{#if incident.hidden}<Badge icon={EyeOff}>Hidden</Badge>{/if}
-								{@render toggle(incident)}
-							</div>
-						</div>
-					{:else}
-						<p class="p-6 text-center text-fg-tertiary">No reports in this list.</p>
-					{/each}
+					<table class="w-full table-fixed border-collapse text-left">
+						<thead>
+							<tr class="border-b border-line-subtle text-micro font-bold tracking-caps text-fg-tertiary uppercase">
+								<th scope="col" class="py-2.5 pr-3 pl-4">Report</th>
+								<th scope="col" class="w-[142px] px-1.5 py-2.5">Category</th>
+								<th scope="col" class="w-[132px] px-1.5 py-2.5">Severity</th>
+								<th scope="col" class="w-[142px] px-1.5 py-2.5">Status</th>
+								<th scope="col" class="w-[92px] px-1.5 py-2.5">Votes</th>
+								<th scope="col" class="w-[112px] px-1.5 py-2.5">Reported</th>
+								<th scope="col" class="w-[162px] py-2.5 pr-4 pl-1.5 text-right">Map</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each rows as incident (incident.id)}
+								{@const category = categoryOf(incident)}
+								<tr class="border-b border-line-subtle last:border-b-0 {incident.hidden ? 'opacity-60' : ''}">
+									<td class="min-w-0 py-2.5 pr-3 pl-4 align-middle">
+										<p class="truncate font-bold">{incident.title}</p>
+										<p class="truncate text-caption text-fg-tertiary">{incident.address_hint || incident.description || ''}</p>
+										{#if incident.source_url}<div class="mt-1">{@render sourceChip(incident.source_url)}</div>{/if}
+									</td>
+									<td class="px-1.5 py-2.5 align-middle">
+										<span class="flex items-center gap-2 text-label font-normal"><CategoryTile {category} size={26} />{CATEGORY_LABEL[category]}</span>
+									</td>
+									<td class="px-1.5 py-2.5 align-middle">{#if isSeverity(incident.severity)}<SeverityBadge severity={incident.severity} />{/if}</td>
+									<td class="px-1.5 py-2.5 align-middle">{#if isStatus(incident.status)}<StatusBadge status={incident.status} />{/if}</td>
+									<td class="num px-1.5 py-2.5 align-middle text-label font-normal text-fg-secondary">+{incident.confirm_count} −{incident.deny_count}</td>
+									<td class="px-1.5 py-2.5 align-middle text-label font-normal text-fg-secondary" title={new Date(incident.created_at).toLocaleString('en-GB')}>{when(incident.created_at)}</td>
+									<td class="py-2.5 pr-4 pl-1.5 align-middle">
+										<div class="flex items-center justify-end gap-2">
+											{#if incident.hidden}<Badge icon={EyeOff}>Hidden</Badge>{/if}
+											{@render toggle(incident)}
+										</div>
+									</td>
+								</tr>
+							{:else}
+								<tr>
+									<td colspan="7" class="p-6 text-center text-fg-tertiary">No reports in this list.</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
 				</div>
 			</div>
 		{/if}

@@ -15,10 +15,10 @@
 	const looks = {
 		info: [Info, 'var(--accent-tint)', 'var(--text-accent)'],
 		privacy: [ShieldCheck, 'var(--accent-tint)', 'var(--text-accent)'],
-		warning: [TriangleAlert, 'rgba(245,184,61,.12)', 'var(--color-warning-400)'],
-		danger: [CircleAlert, 'var(--alarm-tint)', 'var(--color-alarm-400)'],
-		success: [CircleCheck, 'rgba(62,207,142,.12)', 'var(--color-status-verified)'],
-		offline: [WifiOff, 'rgba(245,184,61,.12)', 'var(--color-warning-400)']
+		warning: [TriangleAlert, 'var(--warning-tint)', 'var(--text-warning)'],
+		danger: [CircleAlert, 'var(--alarm-tint)', 'var(--text-danger)'],
+		success: [CircleCheck, 'var(--success-tint)', 'var(--text-success)'],
+		offline: [WifiOff, 'var(--warning-tint)', 'var(--text-warning)']
 	} as const;
 	const look = $derived(looks[tone]);
 	const Glyph = $derived(look[0]);

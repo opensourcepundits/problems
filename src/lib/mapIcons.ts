@@ -14,7 +14,7 @@ import {
 	type IconNode
 } from 'lucide';
 import type { Category, Status } from '$lib/types';
-import { CATEGORY_META, MAP } from '$lib/tokens';
+import { CATEGORY_META, mapPalette, type MapPalette, type MapThemeName } from '$lib/tokens';
 
 const SIZE = 64;
 const RADIUS = 26;
@@ -73,15 +73,15 @@ function drawNode(
 	ctx.restore();
 }
 
-function badge(ctx: CanvasRenderingContext2D, fill: string, icon: IconNode) {
+function badge(ctx: CanvasRenderingContext2D, fill: string, icon: IconNode, palette: MapPalette, iconColor = palette.glyph) {
 	ctx.beginPath();
 	ctx.arc(50, 50, 10, 0, Math.PI * 2);
 	ctx.fillStyle = fill;
 	ctx.fill();
 	ctx.lineWidth = 3;
-	ctx.strokeStyle = '#0e1116';
+	ctx.strokeStyle = palette.badgeStroke;
 	ctx.stroke();
-	drawNode(ctx, icon, 50, 50, 12, MAP.glyph, 3.5);
+	drawNode(ctx, icon, 50, 50, 12, iconColor, 3.5);
 }
 
 function canvas(size = SIZE) {
@@ -93,34 +93,42 @@ function canvas(size = SIZE) {
 	return ctx;
 }
 
-export function markerImage(category: Category, ring: Ring, status: Status): ImageData {
+export function markerImage(
+	category: Category,
+	ring: Ring,
+	status: Status,
+	theme: MapThemeName = 'dark'
+): ImageData {
+	const palette = mapPalette(theme);
 	const ctx = canvas();
 	const sos = category === 'sos';
 	// Drop shadow separates the disc from the basemap.
-	ctx.shadowColor = 'rgba(0,0,0,.55)';
+	ctx.shadowColor = theme === 'light' ? 'rgba(12,16,21,.30)' : 'rgba(0,0,0,.55)';
 	ctx.shadowBlur = 6;
 	ctx.shadowOffsetY = 2;
 	ctx.beginPath();
 	ctx.arc(32, 32, RADIUS, 0, Math.PI * 2);
-	ctx.fillStyle = sos ? MAP.sos : status === 'resolved' ? MAP.resolvedFill : CATEGORY_META[category].color;
+	ctx.fillStyle = sos ? palette.sos : status === 'resolved' ? palette.resolvedFill : CATEGORY_META[category].color;
 	ctx.fill();
 	ctx.shadowColor = 'transparent';
 	// Status ring: dashed = unverified, solid = verified, muted = resolved/debunked.
 	ctx.lineWidth = sos ? 5 : 3.5;
-	ctx.strokeStyle = ring === 'muted' ? 'rgba(255,255,255,.4)' : MAP.ring;
+	ctx.strokeStyle = ring === 'muted' ? palette.ringMuted : palette.ring;
 	ctx.setLineDash(ring === 'dashed' && !sos ? [6, 4.5] : []);
 	ctx.stroke();
 	ctx.setLineDash([]);
-	const glyph = sos ? '#ffffff' : status === 'resolved' ? '#eef1f5' : MAP.glyph;
+	const glyph = sos ? '#ffffff' : status === 'resolved' ? palette.resolvedGlyph : palette.glyph;
 	drawNode(ctx, GLYPH[category], 32, 32, 28, glyph, 2.75);
-	if (!sos && status === 'verified') badge(ctx, MAP.verifiedBadge, Check);
-	if (status === 'resolved') badge(ctx, '#b1b9c5', Check);
-	if (status === 'debunked') badge(ctx, '#8c96a5', X);
+	const badgeGlyph = theme === 'light' ? '#ffffff' : palette.glyph;
+	if (!sos && status === 'verified') badge(ctx, palette.verifiedBadge, Check, palette, badgeGlyph);
+	if (status === 'resolved') badge(ctx, palette.badgeResolved, Check, palette, badgeGlyph);
+	if (status === 'debunked') badge(ctx, palette.badgeDebunked, X, palette, badgeGlyph);
 	return ctx.getImageData(0, 0, SIZE, SIZE);
 }
 
 /** Beacon disc (28 css px) with a white ring, a short stem and a ground shadow. Anchor at the bottom. */
-function draftImage(): ImageData {
+function draftImage(theme: MapThemeName = 'dark'): ImageData {
+	const palette = mapPalette(theme);
 	const ctx = canvas(SIZE * 2);
 	ctx.scale(2, 2);
 	ctx.beginPath();
@@ -131,7 +139,7 @@ function draftImage(): ImageData {
 	ctx.fillRect(30.5, 34, 3, 26);
 	ctx.beginPath();
 	ctx.arc(32, 22, 14, 0, Math.PI * 2);
-	ctx.fillStyle = MAP.draft;
+	ctx.fillStyle = palette.draft;
 	ctx.fill();
 	ctx.lineWidth = 3;
 	ctx.strokeStyle = '#ffffff';
@@ -147,7 +155,7 @@ export const DRAFT_ICON = 'm-draft';
 
 export const iconId = (category: string, status: string) => `m-${category}-${status}`;
 
-export function addIncidentIcons(map: Map) {
+export function addIncidentIcons(map: Map, theme: MapThemeName = 'dark') {
 	const statuses = [
 		['unverified', 'dashed'],
 		['verified', 'solid'],
@@ -157,10 +165,12 @@ export function addIncidentIcons(map: Map) {
 	for (const category of Object.keys(GLYPH) as Category[]) {
 		for (const [status, ring] of statuses) {
 			const id = iconId(category, status);
-			if (!map.hasImage(id)) map.addImage(id, markerImage(category, ring, status), { pixelRatio: 2 });
+			if (map.hasImage(id)) map.removeImage(id);
+			map.addImage(id, markerImage(category, ring, status, theme), { pixelRatio: 2 });
 		}
 	}
-	if (!map.hasImage(DRAFT_ICON)) map.addImage(DRAFT_ICON, draftImage(), { pixelRatio: 2 });
+	if (map.hasImage(DRAFT_ICON)) map.removeImage(DRAFT_ICON);
+	map.addImage(DRAFT_ICON, draftImage(theme), { pixelRatio: 2 });
 }
 
 /** Inline SVG markup for a Lucide node, for popups built as HTML strings. */

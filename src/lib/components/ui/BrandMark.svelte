@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MapPin } from 'lucide-svelte';
 
-	let { size = 32, withName = false }: { size?: number; withName?: boolean } = $props();
+	let { size = 32, withName = false, heading = false }: { size?: number; withName?: boolean; heading?: boolean } = $props();
 	const dot = $derived(Math.max(5, Math.round(size * 0.18)));
 </script>
 
@@ -20,6 +20,10 @@
 		></span>
 	</span>
 	{#if withName}
-		<span class="text-[17px] leading-[22px] font-heavy tracking-tight whitespace-nowrap text-fg">Crisis Report</span>
+		{#if heading}
+			<h1 class="m-0 text-[17px] leading-[22px] font-heavy tracking-tight whitespace-nowrap text-fg">Crisis Report</h1>
+		{:else}
+			<span class="text-[17px] leading-[22px] font-heavy tracking-tight whitespace-nowrap text-fg">Crisis Report</span>
+		{/if}
 	{/if}
 </span>
