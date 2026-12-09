@@ -12,7 +12,7 @@ The app is already deployed and works without them. These scripts switch on rate
 | 1 | [`rate_limits.sql`](rate_limits.sql) | Limits how often one device can send SOS and reports |
 | 2 | [`source_links.sql`](source_links.sql) | Lets a report link to where it was seen (e.g. a Mopays Facebook video) |
 | 3 | [`site_alert.sql`](site_alert.sql) | Lets /admin put a collapsible notice on the map (message + severity color) |
-| 4 | [`flood_category.sql`](flood_category.sql) | Adds `flood` to `incident_category` and updates `create_incident` |
+| 4 | [`extra_categories.sql`](extra_categories.sql) | Adds `flood`, `structural_collapse`, and `power_outage` to `incident_category` and updates `create_incident` |
 
 Run 1 then 2: `source_links.sql` builds on the version of `create_incident` from `rate_limits.sql`. `site_alert.sql` can run any time.
 
@@ -89,4 +89,4 @@ For a new Supabase project, run in this order:
 6. `rate_limits.sql`
 7. `source_links.sql`
 8. `site_alert.sql`
-9. `flood_category.sql`
+9. `extra_categories.sql`

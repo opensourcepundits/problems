@@ -5,6 +5,8 @@ export const CATEGORIES = [
 	'accident',
 	'roadblock',
 	'flood',
+	'structural_collapse',
+	'power_outage',
 	'sos',
 	'other'
 ] as const;

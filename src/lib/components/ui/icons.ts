@@ -1,6 +1,7 @@
 import {
 	Ban,
 	BadgeCheck,
+	Building2,
 	CarFront,
 	CircleCheck,
 	CircleDashed,
@@ -10,7 +11,8 @@ import {
 	HeartPulse,
 	Siren,
 	Store,
-	Waves
+	Waves,
+	ZapOff
 } from 'lucide-svelte';
 import type { Category, Status } from '$lib/types';
 
@@ -23,6 +25,8 @@ export const CATEGORY_ICON: Record<Category, IconComponent> = {
 	accident: CarFront,
 	roadblock: Construction,
 	flood: Waves,
+	structural_collapse: Building2,
+	power_outage: ZapOff,
 	sos: Siren,
 	other: CircleDot
 };
