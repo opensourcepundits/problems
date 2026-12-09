@@ -13,6 +13,7 @@ export const CATEGORY_META: Record<Category, { label: string; icon: string; colo
 	casualty: { label: 'Casualty', icon: 'HeartPulse', color: '#ff6fa8' },
 	accident: { label: 'Accident', icon: 'CarFront', color: '#3fd0c9' },
 	roadblock: { label: 'Roadblock', icon: 'Construction', color: '#f2c94c' },
+	flood: { label: 'Flood', icon: 'Waves', color: '#4ea8ff' },
 	sos: { label: 'SOS', icon: 'Siren', color: '#dc2626' },
 	other: { label: 'Other', icon: 'CircleDot', color: '#9aa4b2' }
 };

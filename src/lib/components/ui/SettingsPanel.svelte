@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { Check, Moon, Phone, Sun, X } from 'lucide-svelte';
+	import { Check, Phone, X } from 'lucide-svelte';
 	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { LOCALES, i18n, setLocale, t } from '$lib/i18n/index.svelte';
-	import { chrome, setTheme, type Theme } from '$lib/ui.svelte';
-	import SegmentedControl from './SegmentedControl.svelte';
 
 	let { layout = 'mobile', onClose }: { layout?: 'mobile' | 'desktop'; onClose: () => void } = $props();
 </script>
@@ -55,19 +53,6 @@
 			</button>
 		{/each}
 	</div>
-	<div class="px-3 pt-3.5 pb-1">
-		<p class="mx-1 mb-2 text-micro font-bold tracking-caps text-fg-tertiary uppercase">{t('theme')}</p>
-		<SegmentedControl
-			label={t('theme')}
-			fullWidth
-			value={chrome.theme}
-			onchange={(value: Theme) => setTheme(value)}
-			options={[
-				{ value: 'dark', label: t('dark'), icon: Moon },
-				{ value: 'light', label: t('light'), icon: Sun }
-			]}
-		/>
-	</div>
 	<p class="flex gap-2 px-4 pt-3 pb-1 text-caption text-fg-tertiary">
 		<Phone size={14} class="mt-0.5 shrink-0" />{t('lang_note')}
 	</p>
@@ -78,7 +63,7 @@
 		use:dialogTrap={{ onClose }}
 		role="dialog"
 		aria-modal="true"
-		aria-label={t('settings')}
+		aria-label={t('language')}
 		class="rise w-[300px] rounded-lg border border-line-strong bg-surface-sheet pt-1 pb-2.5 text-fg shadow-pop outline-none"
 	>
 		{@render body()}
@@ -95,7 +80,7 @@
 		use:dialogTrap={{ onClose }}
 		role="dialog"
 		aria-modal="true"
-		aria-label={t('settings')}
+		aria-label={t('language')}
 		class="rise fixed inset-x-0 bottom-0 z-[61] rounded-t-xl border-t border-line-strong bg-surface-sheet pt-2.5 pb-[calc(16px+env(safe-area-inset-bottom))] text-fg shadow-sheet outline-none"
 	>
 		<span class="mx-auto mb-1.5 block h-[5px] w-10 rounded-[3px] bg-line-strong"></span>
