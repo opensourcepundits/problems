@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import BrandMark from './BrandMark.svelte';
+	import ThemeToggle from './ThemeToggle.svelte';
 
 	let { title, right }: { title?: string; right?: Snippet } = $props();
 </script>
@@ -15,5 +16,8 @@
 			<span class="text-body-sm font-bold text-fg-secondary">{title}</span>
 		{/if}
 	</div>
-	{#if right}<div class="flex items-center gap-2">{@render right()}</div>{/if}
+	<div class="flex items-center gap-2">
+		<ThemeToggle />
+		{#if right}{@render right()}{/if}
+	</div>
 </header>

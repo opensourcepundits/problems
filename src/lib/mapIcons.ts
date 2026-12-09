@@ -10,6 +10,7 @@ import {
 	HeartPulse,
 	Siren,
 	Store,
+	Waves,
 	X,
 	type IconNode
 } from 'lucide';
@@ -25,6 +26,7 @@ export const GLYPH: Record<Category, IconNode> = {
 	casualty: HeartPulse,
 	accident: CarFront,
 	roadblock: Construction,
+	flood: Waves,
 	sos: Siren,
 	other: CircleDot
 };

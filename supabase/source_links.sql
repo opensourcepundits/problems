@@ -133,7 +133,7 @@ begin
   if p_lat is null or p_lng is null or p_lat < -90 or p_lat > 90 or p_lng < -180 or p_lng > 180 then
     raise exception 'invalid coordinates' using errcode = '22023';
   end if;
-  if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'sos', 'other') then
+  if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'sos', 'other') then
     raise exception 'invalid category' using errcode = '22023';
   end if;
   if p_severity not in ('low', 'medium', 'high', 'critical') then

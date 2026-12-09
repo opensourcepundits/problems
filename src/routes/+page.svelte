@@ -28,6 +28,7 @@
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import SettingsPanel from '$lib/components/ui/SettingsPanel.svelte';
+	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
 	import { CATEGORY_ICON } from '$lib/components/ui/icons';
 	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { fetchIncidents, fetchSiteAlert } from '$lib/api';
@@ -449,12 +450,12 @@
 	<!-- Mobile top panel -->
 	<div class="absolute inset-x-2 top-[calc(env(safe-area-inset-top)+8px)] z-30 lg:hidden">
 	<div class="glass rounded-[18px]">
-		<div class="flex h-14 items-center gap-2 pr-1.5 pl-2.5">
+		<div class="flex h-14 items-center gap-1.5 pr-1.5 pl-2 max-[359px]:h-auto max-[359px]:flex-wrap max-[359px]:py-1.5">
 			<button
 				type="button"
-				aria-label={t('settings_aria')}
+				aria-label={t('language')}
 				aria-haspopup="dialog"
-				class="relative -mr-1 -ml-1.5 grid h-11 w-11 shrink-0 place-items-center"
+				class="relative -mr-0.5 -ml-1 grid h-11 w-11 shrink-0 place-items-center max-[359px]:mr-auto"
 				onclick={() => (settingsOpen = true)}
 			>
 				<BrandMark size={32} />
@@ -463,7 +464,7 @@
 					>{localeShort}</span
 				>
 			</button>
-			<LiveStatus class="flex-1" state={statusState} count={incidents.length} {windowLabel} updated={updatedLabel} />
+			<LiveStatus class="flex-1 max-[359px]:order-last max-[359px]:basis-full max-[359px]:px-1 max-[359px]:pt-1" state={statusState} count={incidents.length} {windowLabel} updated={updatedLabel} />
 			<SegmentedControl
 				label={t('map_view')}
 				iconOnly
@@ -481,7 +482,7 @@
 					ariaLabel="{t('time_window')}: {windowLabel}"
 					ariaHaspopup="menu"
 					ariaExpanded={timeMenuOpen}
-					class="!gap-1 !pr-2.5 !pl-3"
+					class="!gap-0.5 !pr-2 !pl-2.5"
 					onclick={() => (timeMenuOpen = !timeMenuOpen)}
 				>
 					<span class="num">{windowLabel}</span>
@@ -517,6 +518,7 @@
 					</div>
 				{/if}
 			</div>
+			<ThemeToggle />
 		</div>
 		<div class="border-t border-line-subtle {bounds && mode === 'pins' ? '' : 'pb-0.5'}">{@render chips()}</div>
 		{@render zoneRow()}
@@ -533,7 +535,7 @@
 
 	<!-- Desktop header -->
 	<div class="absolute inset-x-0 top-0 z-30 hidden lg:block">
-		<header class="flex h-16 items-center gap-4 border-b border-line-subtle bg-surface-canvas px-4">
+		<header class="flex h-16 items-center gap-3 border-b border-line-subtle bg-surface-canvas px-4 xl:gap-4">
 			<BrandMark withName heading />
 			<span class="h-7 w-px bg-line-subtle"></span>
 			<LiveStatus state={statusState} count={incidents.length} {windowLabel} updated={updatedLabel} />
@@ -553,12 +555,13 @@
 				onchange={(value) => (hours = value)}
 				options={TIME_WINDOWS.map((window) => ({ value: window.hours as number, label: t(`s${window.hours}`), mono: true }))}
 			/>
+			<ThemeToggle />
 			<div class="relative">
 				<button
 					type="button"
 					aria-haspopup="dialog"
 					aria-expanded={settingsOpen}
-					aria-label={t('settings_aria')}
+					aria-label={t('language')}
 					class="inline-flex h-11 items-center gap-1.5 rounded-md border border-line-strong bg-surface-raised pr-2.5 pl-3 text-label font-bold text-fg hover:bg-surface-raised-hover"
 					onclick={() => (settingsOpen = !settingsOpen)}
 				>

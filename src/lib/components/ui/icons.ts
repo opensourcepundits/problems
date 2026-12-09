@@ -9,7 +9,8 @@ import {
 	Flame,
 	HeartPulse,
 	Siren,
-	Store
+	Store,
+	Waves
 } from 'lucide-svelte';
 import type { Category, Status } from '$lib/types';
 
@@ -21,6 +22,7 @@ export const CATEGORY_ICON: Record<Category, IconComponent> = {
 	casualty: HeartPulse,
 	accident: CarFront,
 	roadblock: Construction,
+	flood: Waves,
 	sos: Siren,
 	other: CircleDot
 };

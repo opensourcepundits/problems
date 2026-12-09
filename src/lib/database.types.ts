@@ -242,7 +242,7 @@ export type Database = {
 			};
 		};
 		Enums: {
-			incident_category: 'fire' | 'looting' | 'casualty' | 'accident' | 'roadblock' | 'sos' | 'other';
+			incident_category: 'fire' | 'looting' | 'casualty' | 'accident' | 'roadblock' | 'flood' | 'sos' | 'other';
 			incident_severity: 'low' | 'medium' | 'high' | 'critical';
 			incident_status: 'unverified' | 'verified' | 'resolved' | 'debunked';
 			vote_type: 'confirm' | 'deny';
