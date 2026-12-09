@@ -46,26 +46,105 @@ export const STATUS_META: Record<
 	debunked: { label: 'Debunked', icon: 'Ban', ring: 'muted', opacity: 0.45 }
 };
 
-export const MAP = {
-	glyph: '#07090c',
-	ring: '#ffffff',
-	sos: '#dc2626',
-	sosHalo: 'rgba(255,77,77,.45)',
-	criticalRing: '#ff4d4d',
-	verifiedBadge: '#3ecf8e',
-	resolvedFill: '#6b7585',
-	draft: '#6aaeff',
-	clusterFill: '#171d25',
-	clusterText: '#eef1f5',
-	heat: [
-		[1, 'rgba(245,184,61,.20)'],
-		[3, 'rgba(245,160,50,.32)'],
-		[8, 'rgba(255,122,61,.44)'],
-		[20, 'rgba(255,77,77,.54)'],
-		[50, 'rgba(226,48,110,.64)']
-	] as const,
-	heatLine: 'rgba(255,184,120,.55)',
-	heatLineEmpty: 'rgba(255,255,255,.05)',
-	zoneHover: '#ffffff',
-	zoneSelected: '#6aaeff'
+export type MapThemeName = 'dark' | 'light';
+
+export type MapPalette = {
+	glyph: string;
+	resolvedGlyph: string;
+	ring: string;
+	ringMuted: string;
+	badgeStroke: string;
+	badgeResolved: string;
+	badgeDebunked: string;
+	sos: string;
+	sosHalo: string;
+	criticalRing: string;
+	verifiedBadge: string;
+	resolvedFill: string;
+	draft: string;
+	clusterFill: string;
+	clusterText: string;
+	severity: Record<Severity, string>;
+	heat: readonly (readonly [number, string])[];
+	heatLine: string;
+	heatLineEmpty: string;
+	zoneHover: string;
+	zoneSelected: string;
 };
+
+export const MAP_THEMES: Record<MapThemeName, MapPalette> = {
+	dark: {
+		glyph: '#07090c',
+		resolvedGlyph: '#eef1f5',
+		ring: '#ffffff',
+		ringMuted: 'rgba(255,255,255,.4)',
+		badgeStroke: '#0e1116',
+		badgeResolved: '#b1b9c5',
+		badgeDebunked: '#8c96a5',
+		sos: '#dc2626',
+		sosHalo: 'rgba(255,77,77,.45)',
+		criticalRing: '#ff4d4d',
+		verifiedBadge: '#3ecf8e',
+		resolvedFill: '#6b7585',
+		draft: '#6aaeff',
+		clusterFill: '#171d25',
+		clusterText: '#eef1f5',
+		severity: {
+			low: '#7fb2d9',
+			medium: '#f5b83d',
+			high: '#ff7a3d',
+			critical: '#ff4d4d'
+		},
+		heat: [
+			[1, 'rgba(245,184,61,.20)'],
+			[3, 'rgba(245,160,50,.32)'],
+			[8, 'rgba(255,122,61,.44)'],
+			[20, 'rgba(255,77,77,.54)'],
+			[50, 'rgba(226,48,110,.64)']
+		],
+		heatLine: 'rgba(255,184,120,.55)',
+		heatLineEmpty: 'rgba(255,255,255,.05)',
+		zoneHover: '#ffffff',
+		zoneSelected: '#6aaeff'
+	},
+	light: {
+		glyph: '#07090c',
+		resolvedGlyph: '#ffffff',
+		ring: '#ffffff',
+		ringMuted: 'rgba(14,19,24,.35)',
+		badgeStroke: '#ffffff',
+		badgeResolved: '#6b7585',
+		badgeDebunked: '#5f6a7a',
+		sos: '#dc2626',
+		sosHalo: 'rgba(220,38,38,.45)',
+		criticalRing: '#b91c1c',
+		verifiedBadge: '#0f764d',
+		resolvedFill: '#5f6a7a',
+		draft: '#1f6fd6',
+		clusterFill: '#ffffff',
+		clusterText: '#0e1318',
+		severity: {
+			low: '#25608f',
+			medium: '#8a5200',
+			high: '#b0410e',
+			critical: '#b91c1c'
+		},
+		heat: [
+			[1, 'rgba(217,138,16,.34)'],
+			[3, 'rgba(224,112,24,.46)'],
+			[8, 'rgba(220,78,30,.56)'],
+			[20, 'rgba(212,36,36,.66)'],
+			[50, 'rgba(184,22,82,.74)']
+		],
+		heatLine: 'rgba(180,80,20,.58)',
+		heatLineEmpty: 'rgba(12,16,21,.08)',
+		zoneHover: '#0e1318',
+		zoneSelected: '#1f6fd6'
+	}
+};
+
+export function mapPalette(theme: MapThemeName = 'dark'): MapPalette {
+	return MAP_THEMES[theme];
+}
+
+export const MAP = MAP_THEMES.dark;

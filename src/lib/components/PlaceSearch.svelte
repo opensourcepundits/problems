@@ -177,7 +177,7 @@
 		{:else if status === 'loading'}
 			<p class="px-3.5 py-2.5 text-caption text-fg-tertiary">{t('searching_places')}</p>
 		{:else if status === 'error'}
-			<p class="px-3.5 py-2.5 text-caption text-alarm-400">{t('search_failed')}</p>
+			<p class="px-3.5 py-2.5 text-caption text-fg-danger">{t('search_failed')}</p>
 		{:else}
 			<p class="px-3.5 py-2.5 text-caption text-fg-tertiary">{t('no_places')}</p>
 		{/if}

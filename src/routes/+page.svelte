@@ -29,10 +29,11 @@
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import SettingsPanel from '$lib/components/ui/SettingsPanel.svelte';
 	import { CATEGORY_ICON } from '$lib/components/ui/icons';
+	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { fetchIncidents, fetchSiteAlert } from '$lib/api';
 	import { i18n, LOCALES, clockTime, t, timeAgo } from '$lib/i18n/index.svelte';
 	import { createSupabaseBrowserClient, supabaseConfigProblem } from '$lib/supabaseClient';
-	import { CATEGORY_META, MAP } from '$lib/tokens';
+	import { CATEGORY_META, mapPalette } from '$lib/tokens';
 	import {
 		CATEGORIES,
 		HOME_VIEWPORT,
@@ -65,7 +66,9 @@
 	let pickingPin = $state(false);
 	let draftPin = $state<{ lng: number; lat: number } | null>(null);
 	let pinBeforePick: { lng: number; lat: number } | null = null;
+	let modeBeforePick: 'pins' | 'grid' = 'pins';
 	let pickPlaced = $state(false);
+	let listOpen = $state(false);
 	let flyNonce = $state(0);
 	let flyTarget = $state<PlaceHit | null>(null);
 	let pendingPlace = $state('');
@@ -103,6 +106,7 @@
 	const localeShort = $derived(LOCALES.find((locale) => locale.code === i18n.locale)?.short ?? 'EN');
 	const showEmpty = $derived(everLoaded && !loading && !error && !offline && incidents.length === 0 && mode === 'pins');
 	const showSkeleton = $derived(loading && !everLoaded);
+	const heatPalette = $derived(mapPalette(chrome.theme));
 
 	async function load() {
 		const supabase = createSupabaseBrowserClient();
@@ -171,6 +175,7 @@
 
 	function startPick() {
 		pinBeforePick = draftPin;
+		modeBeforePick = mode;
 		pickPlaced = false;
 		pendingPlace = '';
 		mode = 'pins';
@@ -179,6 +184,7 @@
 
 	function cancelPick() {
 		draftPin = pinBeforePick;
+		mode = modeBeforePick;
 		pendingPlace = '';
 		pickingPin = false;
 	}
@@ -261,19 +267,28 @@
 	});
 </script>
 
+<svelte:head>
+	<title>Crisis Report</title>
+</svelte:head>
+
 <svelte:window
 	onkeydown={(event) => {
 		if (event.key !== 'Escape') return;
-		if (settingsOpen || timeMenuOpen) {
-			settingsOpen = false;
-			timeMenuOpen = false;
-		} else if (pickingPin) cancelPick();
-		else {
-			reportOpen = false;
-			selectedId = null;
-		}
+		if (pickingPin) cancelPick();
 	}}
 />
+
+<h1 class="sr-only lg:hidden">Crisis Report</h1>
+
+{#if !pickingPin && !reportOpen}
+	<button
+		type="button"
+		class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-md focus:border focus:border-line-strong focus:bg-surface-sheet focus:px-3.5 focus:py-2 focus:text-label focus:font-bold focus:text-fg focus:shadow-pop"
+		onclick={() => (listOpen = true)}
+	>
+		{t('reports', { n: incidents.length })} ({incidents.length})
+	</button>
+{/if}
 
 {#snippet chips()}
 	<div class="chip-rail noscroll flex gap-1.5 overflow-x-auto overscroll-x-contain px-2">
@@ -290,7 +305,7 @@
 						{@const Glyph = CATEGORY_ICON[category]}
 						<span
 							class="grid h-[22px] w-[22px] place-items-center rounded-[7px]"
-							style="background:{CATEGORY_META[category].color};color:{category === 'sos' ? '#fff' : 'var(--color-cat-glyph)'}"
+							style="background:{CATEGORY_META[category].color};color:{category === 'sos' ? 'var(--text-on-alarm)' : 'var(--color-cat-glyph)'}"
 						>
 							<Glyph size={14} strokeWidth={2.5} />
 						</span>
@@ -340,7 +355,7 @@
 	{/if}
 {/snippet}
 
-<div class="absolute inset-x-0 top-0 bottom-0 lg:top-16">
+<div class="absolute inset-x-0 top-0 bottom-0 {pickingPin ? '' : 'lg:top-16'}">
 	<MapPinView
 		{incidents}
 		{viewport}
@@ -369,15 +384,15 @@
 
 	{#if mode === 'grid' && !pickingPin}
 		<div
-			class="glass absolute bottom-[calc(112px+env(safe-area-inset-bottom))] left-3 z-[15] flex w-fit items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-3 lg:bottom-6"
+			class="glass absolute bottom-[calc(126px+env(safe-area-inset-bottom))] left-3 z-[15] flex max-w-[calc(100%-76px)] flex-wrap items-center gap-2.5 rounded-lg py-1.5 pr-1.5 pl-3 lg:bottom-11 lg:max-w-none lg:flex-nowrap lg:gap-3"
 		>
 			<div>
 				<p class="mb-1 text-micro font-bold text-fg-secondary">{t('reports_per_square')}</p>
 				<div class="flex gap-0.5">
-					{#each MAP.heat as [at, color], index (at)}
+					{#each heatPalette.heat as [at, color], index (at)}
 						<div class="grid justify-items-center gap-0.5">
-							<span class="h-2.5 w-7 rounded-[3px]" style="background:{color};box-shadow:inset 0 0 0 1px {MAP.heatLine}"></span>
-							<span class="num text-[10px] leading-3 text-fg-tertiary">{index === MAP.heat.length - 1 ? `${at}+` : at}</span>
+							<span class="h-2.5 w-7 rounded-[3px]" style="background:{color};box-shadow:inset 0 0 0 1px {heatPalette.heatLine}"></span>
+							<span class="num text-[11px] leading-3.5 text-fg-tertiary">{index === heatPalette.heat.length - 1 ? `${at}+` : at}</span>
 						</div>
 					{/each}
 				</div>
@@ -404,7 +419,7 @@
 				</div>
 			{:else}
 				<div class="flex items-center gap-3">
-					<span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-surface-raised text-success-400">
+					<span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-surface-raised text-fg-success">
 						<ShieldCheck size={22} />
 					</span>
 					<div class="min-w-0 flex-1">
@@ -444,7 +459,7 @@
 			>
 				<BrandMark size={32} />
 				<span
-					class="num absolute right-[-2px] bottom-0 h-4 min-w-5 rounded-[5px] bg-[var(--surface-inverse)] px-[3px] text-[9px] leading-4 font-bold text-[var(--text-inverse)] shadow-[0_0_0_2px_var(--surface-sheet)]"
+					class="num absolute right-[-3px] bottom-0 h-4 min-w-[22px] rounded-[5px] bg-[var(--surface-inverse)] px-1 text-[11px] leading-4 font-bold text-[var(--text-inverse)] shadow-[0_0_0_2px_var(--surface-sheet)]"
 					>{localeShort}</span
 				>
 			</button>
@@ -463,6 +478,9 @@
 				<Button
 					variant="secondary"
 					iconRight={ChevronDown}
+					ariaLabel="{t('time_window')}: {windowLabel}"
+					ariaHaspopup="menu"
+					ariaExpanded={timeMenuOpen}
 					class="!gap-1 !pr-2.5 !pl-3"
 					onclick={() => (timeMenuOpen = !timeMenuOpen)}
 				>
@@ -470,7 +488,13 @@
 				</Button>
 				{#if timeMenuOpen}
 					<button type="button" tabindex="-1" aria-label={t('close')} class="fixed inset-0 z-[1] cursor-default" onclick={() => (timeMenuOpen = false)}></button>
-					<div role="menu" class="rise absolute top-[50px] right-0 z-[2] w-[236px] rounded-[14px] border border-line-strong bg-surface-sheet p-1 shadow-pop">
+					<div
+						use:dialogTrap={{ onClose: () => (timeMenuOpen = false) }}
+						use:rovingGroup={{ selector: '[role="menuitemradio"]', orientation: 'vertical' }}
+						role="menu"
+						aria-label={t('show_reports_from')}
+						class="rise absolute top-[50px] right-0 z-[2] w-[236px] rounded-[14px] border border-line-strong bg-surface-sheet p-1 shadow-pop outline-none"
+					>
 						<p class="px-2.5 pt-2 pb-1 text-micro font-bold tracking-caps text-fg-tertiary uppercase">{t('show_reports_from')}</p>
 						{#each TIME_WINDOWS as window (window.hours)}
 							<button
@@ -510,7 +534,7 @@
 	<!-- Desktop header -->
 	<div class="absolute inset-x-0 top-0 z-30 hidden lg:block">
 		<header class="flex h-16 items-center gap-4 border-b border-line-subtle bg-surface-canvas px-4">
-			<BrandMark withName />
+			<BrandMark withName heading />
 			<span class="h-7 w-px bg-line-subtle"></span>
 			<LiveStatus state={statusState} count={incidents.length} {windowLabel} updated={updatedLabel} />
 			<span class="flex-1"></span>
@@ -576,7 +600,7 @@
 		class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end gap-3 bg-gradient-to-t from-[var(--action-fade)] to-transparent px-3 pt-7 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden"
 	>
 		<div class="pointer-events-auto min-w-0 flex-1 pb-2.5">
-			<Button size="lg" icon={Plus} fullWidth class="shadow-[0_6px_20px_rgba(0,0,0,.4)]" onclick={openReport}>
+			<Button size="lg" icon={Plus} fullWidth class="shadow-[var(--shadow-cta)]" onclick={openReport}>
 				<span class="truncate">{t('report_incident')}</span>
 			</Button>
 		</div>
@@ -586,7 +610,7 @@
 
 {#if pickingPin}
 	<div
-		class="rise fixed inset-x-2 top-[calc(env(safe-area-inset-top)+8px)] z-40 flex flex-col overflow-hidden rounded-lg border border-line-strong bg-surface-sheet shadow-pop lg:top-[76px] lg:right-auto lg:left-1/2 lg:w-[440px] lg:-translate-x-1/2"
+		class="rise fixed inset-x-2 top-[calc(env(safe-area-inset-top)+8px)] z-40 flex flex-col overflow-hidden rounded-lg border border-line-strong bg-surface-sheet shadow-pop lg:top-4 lg:right-auto lg:left-1/2 lg:w-[440px] lg:-translate-x-1/2"
 	>
 		<PlaceSearch bias={{ lng: viewport.center[0], lat: viewport.center[1] }} onChoose={choosePlace} />
 		<div class="flex items-center gap-2.5 py-2 pr-2 pl-3.5">
@@ -634,4 +658,54 @@
 		onClose={() => (selectedId = null)}
 		onChanged={() => void load()}
 	/>
+{/if}
+
+{#if listOpen}
+	<div class="fixed inset-0 z-[75] grid place-items-center bg-[var(--scrim)] p-4">
+		<button type="button" tabindex="-1" aria-label={t('close')} class="absolute inset-0 cursor-default" onclick={() => (listOpen = false)}></button>
+		<div
+			use:dialogTrap={{ onClose: () => (listOpen = false), initialFocus: 'container' }}
+			role="dialog"
+			aria-modal="true"
+			aria-label={t('reports', { n: incidents.length })}
+			tabindex="-1"
+			class="rise relative flex max-h-[80dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-xl border border-line-strong bg-surface-sheet shadow-pop outline-none"
+		>
+			<div class="flex items-center justify-between border-b border-line-subtle px-4 py-3">
+				<h2 class="text-title font-heavy text-fg">
+					<span class="num">{incidents.length}</span> {t('reports', { n: incidents.length })}
+				</h2>
+				<IconButton icon={X} label={t('close')} onclick={() => (listOpen = false)} />
+			</div>
+			<div class="min-h-0 flex-1 overflow-y-auto p-2">
+				{#if incidents.length}
+					<ul class="flex flex-col gap-1">
+						{#each incidents as item (item.id)}
+							{@const category = item.is_sos ? 'sos' : item.category}
+							<li>
+								<button
+									type="button"
+									class="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-fg hover:bg-surface-raised"
+									onclick={() => {
+										listOpen = false;
+										viewport = { center: [item.lng, item.lat], zoom: Math.max(viewport.zoom, 14) };
+										select(item.id);
+									}}
+								>
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-body-sm font-bold">{item.title}</span>
+										<span class="block truncate text-caption text-fg-tertiary">
+											{t(`cat_${category}`)} · {t(`sev_${item.severity}`)} · {timeAgo(item.created_at, now)}
+										</span>
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="p-4 text-center text-body-sm text-fg-tertiary">{t('no_reports_title')}</p>
+				{/if}
+			</div>
+		</div>
+	</div>
 {/if}

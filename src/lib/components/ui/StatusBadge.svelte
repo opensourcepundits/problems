@@ -8,7 +8,7 @@
 	const look = $derived(
 		{
 			unverified: 'border-dashed border-line-strong bg-surface-raised text-fg-secondary',
-			verified: 'border-transparent bg-[rgba(62,207,142,.14)] text-[var(--color-status-verified)]',
+			verified: 'border-transparent bg-success-tint text-fg-success',
 			resolved: 'border-line-subtle bg-surface-raised text-fg-secondary',
 			debunked: 'border-line-subtle bg-surface-raised text-fg-tertiary'
 		}[status]

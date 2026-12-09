@@ -18,6 +18,7 @@
 	let started = 0;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let fingerDown = false;
+	let keyDown = false;
 	let callReady = false;
 
 	const label = $derived(
@@ -59,20 +60,14 @@
 	}
 
 	function revealCalls() {
-		if (!callReady || fingerDown) return;
+		if (!callReady || fingerDown || keyDown) return;
 		sosCalls.open = true;
 	}
 
-	function startHold(event: PointerEvent) {
+	function beginHold() {
 		if (phase === 'sending') return;
-		fingerDown = true;
 		callReady = false;
 		sosCalls.open = false;
-		try {
-			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		} catch {
-			// capture can fail on synthetic events
-		}
 		clearTimeout(timer);
 		phase = 'holding';
 		progress = 0;
@@ -90,8 +85,7 @@
 		frame = requestAnimationFrame(tick);
 	}
 
-	function endHold() {
-		fingerDown = false;
+	function finishHold() {
 		if (phase === 'holding') {
 			cancelAnimationFrame(frame);
 			progress = 0;
@@ -99,8 +93,58 @@
 			else phase = 'idle';
 			return;
 		}
-		// The hold already finished. Wait until the finger lifts so the release cannot dial.
+		// The hold already finished. Wait until release so lifting cannot accidentally dial.
 		revealCalls();
+	}
+
+	function startHold(event: PointerEvent) {
+		if (phase === 'sending' || fingerDown) return;
+		fingerDown = true;
+		try {
+			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		} catch {
+			// capture can fail on synthetic events
+		}
+		beginHold();
+	}
+
+	function endHold() {
+		if (!fingerDown) return;
+		fingerDown = false;
+		finishHold();
+	}
+
+	function leaveHold(event: PointerEvent) {
+		const el = event.currentTarget as HTMLElement;
+		try {
+			if (el.hasPointerCapture(event.pointerId)) return;
+		} catch {
+			// non-fatal
+		}
+		endHold();
+	}
+
+	function startKeyHold(event: KeyboardEvent) {
+		if (event.key !== ' ' && event.key !== 'Enter') return;
+		event.preventDefault();
+		if (event.repeat || keyDown || phase === 'sending') return;
+		keyDown = true;
+		beginHold();
+	}
+
+	function endKeyHold(event: KeyboardEvent) {
+		if (event.key !== ' ' && event.key !== 'Enter') return;
+		event.preventDefault();
+		if (!keyDown) return;
+		keyDown = false;
+		finishHold();
+	}
+
+	function blurHold() {
+		if (keyDown) {
+			keyDown = false;
+			finishHold();
+		}
 	}
 
 	async function trigger() {
@@ -147,22 +191,25 @@
 	<span
 		aria-live="polite"
 		class="rounded-xs border border-line-subtle px-2 py-[3px] text-micro font-bold whitespace-nowrap {loud
-			? 'bg-alarm-600 text-white'
+			? 'bg-alarm text-fg-on-alarm'
 			: phase === 'failed'
-				? 'glass text-alarm-400'
+				? 'glass text-fg-danger'
 				: 'glass text-fg'}">{label}</span
 	>
 	<button
 		type="button"
 		aria-label={t('sos_aria')}
-		class="relative grid h-[72px] w-[72px] cursor-pointer touch-none place-items-center rounded-full p-0 shadow-[0_0_0_4px_rgba(7,9,12,.55),var(--shadow-sos)] transition-transform duration-200 ease-[var(--ease-out)] select-none [-webkit-touch-callout:none] {phase ===
+		class="relative grid h-[72px] w-[72px] cursor-pointer touch-none place-items-center rounded-full p-0 shadow-[0_0_0_4px_var(--sos-ring),var(--shadow-sos)] transition-transform duration-200 ease-[var(--ease-out)] select-none [-webkit-touch-callout:none] {phase ===
 		'failed'
-			? 'bg-alarm-950 text-alarm-400'
-			: 'bg-alarm-600 text-white'} {phase === 'holding' ? 'scale-[1.06]' : ''}"
+			? 'bg-surface-sos-failed text-fg-danger'
+			: 'bg-alarm text-fg-on-alarm'} {phase === 'holding' ? 'scale-[1.06]' : ''}"
 		onpointerdown={startHold}
 		onpointerup={endHold}
 		onpointercancel={endHold}
-		onpointerleave={endHold}
+		onpointerleave={leaveHold}
+		onkeydown={startKeyHold}
+		onkeyup={endKeyHold}
+		onblur={blurHold}
 		oncontextmenu={(event) => event.preventDefault()}
 	>
 		<svg class="absolute inset-0 h-[72px] w-[72px] -rotate-90" viewBox="0 0 72 72" aria-hidden="true">
@@ -171,7 +218,7 @@
 				cy="36"
 				r="33"
 				fill="none"
-				stroke={phase === 'failed' ? 'rgba(255,107,107,.5)' : 'rgba(255,255,255,.28)'}
+				stroke={phase === 'failed' ? 'var(--border-danger)' : 'rgba(255,255,255,.28)'}
 				stroke-width="3"
 			/>
 			<circle
@@ -179,7 +226,7 @@
 				cy="36"
 				r="33"
 				fill="none"
-				stroke="#fff"
+				stroke="currentColor"
 				stroke-width="3.5"
 				stroke-linecap="round"
 				stroke-dasharray={RING}

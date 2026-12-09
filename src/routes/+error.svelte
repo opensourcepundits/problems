@@ -7,6 +7,10 @@
 	const message = $derived(page.status === 404 ? t('err_title') : page.error?.message || t('err_title'));
 </script>
 
+<svelte:head>
+	<title>{t('error_n', { n: page.status })} · Crisis Report</title>
+</svelte:head>
+
 <div class="flex h-full flex-col">
 	<AppHeader />
 	<section class="grid flex-1 place-items-center p-6">

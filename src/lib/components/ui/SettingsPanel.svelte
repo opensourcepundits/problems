@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Check, Moon, Phone, Sun, X } from 'lucide-svelte';
+	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { LOCALES, i18n, setLocale, t } from '$lib/i18n/index.svelte';
 	import { chrome, setTheme, type Theme } from '$lib/ui.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
@@ -21,7 +22,12 @@
 			</button>
 		{/if}
 	</div>
-	<div role="radiogroup" aria-label={t('language')} class="flex flex-col gap-0.5 px-1.5">
+	<div
+		use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'vertical' }}
+		role="radiogroup"
+		aria-label={t('language')}
+		class="flex flex-col gap-0.5 px-1.5"
+	>
 		{#each LOCALES as locale (locale.code)}
 			{@const on = locale.code === i18n.locale}
 			<button
@@ -68,7 +74,13 @@
 {/snippet}
 
 {#if layout === 'desktop'}
-	<div class="rise w-[300px] rounded-lg border border-line-strong bg-surface-sheet pt-1 pb-2.5 text-fg shadow-pop">
+	<div
+		use:dialogTrap={{ onClose }}
+		role="dialog"
+		aria-modal="true"
+		aria-label={t('settings')}
+		class="rise w-[300px] rounded-lg border border-line-strong bg-surface-sheet pt-1 pb-2.5 text-fg shadow-pop outline-none"
+	>
 		{@render body()}
 	</div>
 {:else}
@@ -80,9 +92,11 @@
 		onclick={onClose}
 	></button>
 	<div
+		use:dialogTrap={{ onClose }}
 		role="dialog"
+		aria-modal="true"
 		aria-label={t('settings')}
-		class="rise fixed inset-x-0 bottom-0 z-[61] rounded-t-xl border-t border-line-strong bg-surface-sheet pt-2.5 pb-[calc(16px+env(safe-area-inset-bottom))] text-fg shadow-sheet"
+		class="rise fixed inset-x-0 bottom-0 z-[61] rounded-t-xl border-t border-line-strong bg-surface-sheet pt-2.5 pb-[calc(16px+env(safe-area-inset-bottom))] text-fg shadow-sheet outline-none"
 	>
 		<span class="mx-auto mb-1.5 block h-[5px] w-10 rounded-[3px] bg-line-strong"></span>
 		{@render body()}

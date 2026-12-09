@@ -18,10 +18,10 @@
 
 	const dot = $derived(
 		{
-			live: 'var(--color-success-400)',
+			live: 'var(--text-success)',
 			updating: 'var(--accent)',
-			offline: 'var(--color-warning-400)',
-			error: 'var(--color-alarm-400)'
+			offline: 'var(--text-warning)',
+			error: 'var(--text-danger)'
 		}[state]
 	);
 	const line = $derived(
@@ -34,7 +34,7 @@
 					: t('updated', { t: updated })
 	);
 	const lineColor = $derived(
-		state === 'error' ? 'text-alarm-400' : state === 'offline' ? 'text-warning-400' : 'text-fg-tertiary'
+		state === 'error' ? 'text-fg-danger' : state === 'offline' ? 'text-fg-warning' : 'text-fg-tertiary'
 	);
 </script>
 
@@ -44,7 +44,7 @@
 	{:else}
 		<span
 			class="h-2 w-2 shrink-0 rounded-full {state === 'live' ? 'live-dot' : ''}"
-			style="background:{dot};box-shadow:0 0 0 3px {state === 'live' ? 'rgba(62,207,142,.18)' : 'transparent'}"
+			style="background:{dot};box-shadow:0 0 0 3px {state === 'live' ? 'var(--success-tint)' : 'transparent'}"
 		></span>
 	{/if}
 	<div class="min-w-0">

@@ -70,7 +70,7 @@
 	aria-label={folded ? `${t('alert_show')}: ${message}` : `${message}. ${t('alert_hide')}`}
 	title={message}
 	class="inline-flex h-11 min-w-11 max-w-full items-center overflow-hidden rounded-md border text-left transition-[max-width] duration-300 ease-out motion-reduce:transition-none {extra}"
-	style="--sev: var(--color-sev-{severity}); color: var(--sev); background: color-mix(in oklab, var(--sev) 18%, transparent); border-color: color-mix(in oklab, var(--sev) 55%, transparent); max-width: {folded
+	style="--sev: var(--color-sev-{severity}); --alert-fg: var(--alert-fg-{severity}); color: var(--alert-fg); background: color-mix(in oklab, var(--sev) var(--alert-bg-mix), var(--surface-sheet)); border-color: color-mix(in oklab, var(--sev) var(--alert-border-mix), transparent); max-width: {folded
 		? '44px'
 		: 'min(360px, 100%)'}"
 	onclick={toggle}

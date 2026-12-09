@@ -27,7 +27,7 @@
 		raised: 'bg-surface-raised text-fg border-line-subtle hover:bg-surface-raised-hover',
 		overlay: 'glass text-fg',
 		primary: 'bg-accent text-fg-on-accent border-transparent hover:bg-accent-hover',
-		media: 'bg-[rgba(7,9,12,.66)] text-white border-[rgba(255,255,255,.12)]'
+		media: 'bg-surface-media-ctrl text-fg-on-media border-line-media-ctrl'
 	};
 	const on = 'bg-[var(--accent-tint-strong)] text-fg-accent border-accent';
 	const Glyph = $derived(icon);

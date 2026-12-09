@@ -59,7 +59,7 @@
 	</div>
 
 	{#if showEmbed && source.embed}
-		<div class="relative border-t border-line-subtle bg-[#000] transition-[aspect-ratio] duration-200 {playing ? 'aspect-[4/5] lg:aspect-[16/11]' : 'aspect-video'}">
+		<div class="relative border-t border-line-subtle bg-surface-media transition-[aspect-ratio] duration-200 {playing ? 'aspect-[4/5] lg:aspect-[16/11]' : 'aspect-video'}">
 			{#if playing}
 				<iframe
 					src={source.embed}
@@ -70,7 +70,7 @@
 					loading="lazy"
 				></iframe>
 			{:else}
-				<div class="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(135deg,var(--color-ink-100)_0_12px,var(--color-ink-150)_12px_24px)]">
+				<div class="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(135deg,var(--surface-media-stripe-a)_0_12px,var(--surface-media-stripe-b)_12px_24px)]">
 					<div class="flex flex-col items-center gap-3 px-6 text-center">
 						<button
 							type="button"
@@ -79,7 +79,7 @@
 						>
 							<Play size={20} fill="currentColor" />{t('play_here')}
 						</button>
-						<p class="max-w-[260px] text-caption text-ink-600">{t('embed_note')}</p>
+						<p class="max-w-[260px] text-caption text-fg-tertiary">{t('embed_note')}</p>
 					</div>
 				</div>
 			{/if}

@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
-import JavaScriptObfuscator from 'javascript-obfuscator';
+import JavaScriptObfuscator, { type ObfuscatorOptions } from 'javascript-obfuscator';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 import vitePluginBundleObfuscator from 'vite-plugin-bundle-obfuscator';
-import { defineConfig, type OutputChunk, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type Rollup } from 'vite';
 
 const manifest = JSON.parse(
 	readFileSync(new URL('./static/manifest.webmanifest', import.meta.url), 'utf8')
 );
 
-const obfuscatorOptions = {
+const obfuscatorOptions: ObfuscatorOptions = {
 	compact: true,
 	controlFlowFlattening: false,
 	identifierNamesGenerator: 'hexadecimal',
@@ -21,13 +21,13 @@ const obfuscatorOptions = {
 	stringArrayCallsTransform: true,
 	stringArrayEncoding: ['base64'],
 	stringArrayThreshold: 0.75
-} as const;
+};
 
-function isVendorChunk(fileName: string, chunk: OutputChunk) {
+function isVendorChunk(fileName: string, chunk: Rollup.OutputChunk) {
 	if (chunk.name?.startsWith('vendor')) return true;
 	if (/sw\.js$|workbox-/.test(fileName)) return true;
 	const ids = chunk.moduleIds ?? [];
-	return ids.length > 0 && ids.every((id) => id.includes('node_modules'));
+	return ids.length > 0 && ids.every((id: string) => id.includes('node_modules'));
 }
 
 // Vercel sets this to the git branch. Staging stays readable for debugging.

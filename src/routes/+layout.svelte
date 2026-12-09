@@ -23,11 +23,11 @@
 
 	const toneIcon = { ok: CircleCheck, err: CircleAlert, info: Info, sos: Siren, offline: WifiOff };
 	const toneColor = {
-		ok: 'var(--color-success-400)',
-		err: 'var(--color-alarm-400)',
-		info: 'var(--accent)',
-		sos: '#fff',
-		offline: 'var(--color-warning-400)'
+		ok: 'var(--text-success)',
+		err: 'var(--text-danger)',
+		info: 'var(--text-accent)',
+		sos: 'var(--text-on-alarm)',
+		offline: 'var(--text-warning)'
 	};
 
 	onMount(() => {
@@ -139,18 +139,18 @@
 			role="status"
 			aria-live="polite"
 			class="rise pointer-events-auto flex items-start gap-3 rounded-lg border py-3 pr-3 pl-3.5 shadow-pop {sos
-				? 'border-transparent bg-alarm-600 text-white'
-				: 'border-[rgba(255,255,255,.1)] bg-ink-250 text-ink-900'}"
+				? 'border-transparent bg-alarm text-fg-on-alarm'
+				: 'border-line-toast bg-surface-toast text-fg'}"
 		>
 			<span class="mt-0.5 shrink-0" style="color:{toneColor[toast.tone]}"><Glyph size={20} /></span>
 			<div class="min-w-0 flex-1 text-body-sm">
 				{#if toast.title}<p class="font-bold">{toast.title}</p>{/if}
-				<p class={sos ? 'text-white/90' : toast.title ? 'text-ink-700' : ''}>{toast.message}</p>
+				<p class={sos ? 'opacity-90' : toast.title ? 'text-fg-secondary' : ''}>{toast.message}</p>
 			</div>
 			{#if toast.action}
 				<button
 					type="button"
-					class="h-9 self-center rounded-[10px] px-2.5 text-label font-bold {sos ? 'text-white underline' : 'text-beacon-300'}"
+					class="h-9 self-center rounded-[10px] px-2.5 text-label font-bold {sos ? 'text-fg-on-alarm underline' : 'text-fg-accent'}"
 					onclick={() => {
 						toast.action?.run();
 						dismissToast(toast.id);

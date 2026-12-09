@@ -15,6 +15,7 @@
 		Users,
 		X
 	} from 'lucide-svelte';
+	import { dialogTrap } from '$lib/actions/a11y';
 	import { addComment, fetchComments, fetchMyVote, vote } from '$lib/api';
 	import { absoluteTime, t, timeAgo } from '$lib/i18n/index.svelte';
 	import { createSupabaseBrowserClient } from '$lib/supabaseClient';
@@ -193,7 +194,7 @@
 		{#if source}<SourceCard {source} />{/if}
 
 		{#if media.length}
-			<div class="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-[#000]">
+			<div class="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-surface-media">
 				<div
 					bind:this={rail}
 					class="noscroll flex h-full w-full snap-x snap-mandatory overflow-x-auto"
@@ -216,7 +217,7 @@
 					{/each}
 				</div>
 				{#if media.length > 1}
-					<span class="num absolute bottom-2.5 left-2.5 rounded-xs bg-[rgba(7,9,12,.72)] px-2 py-[3px] text-micro font-bold text-white">
+					<span class="num absolute bottom-2.5 left-2.5 rounded-xs bg-surface-media-ctrl px-2 py-[3px] text-micro font-bold text-fg-on-media">
 						{mediaIndex + 1} / {media.length}
 					</span>
 					<div class="pointer-events-none absolute inset-x-0 bottom-3.5 flex justify-center gap-[5px]">
@@ -248,8 +249,8 @@
 			</div>
 			<div aria-hidden="true" class="mt-2.5 mb-3 flex h-1.5 gap-0.5 overflow-hidden rounded-[3px] bg-line-subtle">
 				{#if total}
-					<span class="bg-success-400" style="width:{pct}%"></span>
-					<span class="flex-1 bg-ink-500"></span>
+					<span class="bg-fg-success" style="width:{pct}%"></span>
+					<span class="flex-1 bg-line-strong"></span>
 				{/if}
 			</div>
 			<div class="flex gap-2" role="group" aria-label={t('verification')}>
@@ -262,13 +263,13 @@
 						disabled={busy}
 						class="press flex h-12 flex-1 items-center justify-center gap-2 rounded-md text-[15px] font-bold disabled:opacity-60 {on
 							? confirm
-								? 'border-2 border-success-400 bg-[rgba(62,207,142,.16)] text-fg'
+								? 'border-2 border-fg-success bg-success-tint text-fg'
 								: 'border-2 border-fg-secondary bg-surface-raised-hover text-fg'
 							: 'border border-line-input bg-surface-input text-fg-secondary hover:text-fg'}"
 						onclick={() => castVote(kind)}
 					>
 						{#if on}
-							<Check size={18} strokeWidth={3} class={confirm ? 'text-success-400' : ''} />
+							<Check size={18} strokeWidth={3} class={confirm ? 'text-fg-success' : ''} />
 						{:else if confirm}
 							<ThumbsUp size={18} />
 						{:else}
@@ -333,14 +334,18 @@
 {/snippet}
 
 {#if chrome.desktop}
-	<aside
+	<div
+		use:dialogTrap={{ onClose, initialFocus: 'container' }}
+		role="dialog"
+		aria-modal="false"
 		aria-label={incident.title}
-		class="rise fixed top-16 right-0 bottom-0 z-50 flex w-[420px] flex-col border-l border-line-subtle bg-surface-sheet shadow-[-12px_0_40px_rgba(0,0,0,.35)]"
+		tabindex="-1"
+		class="rise fixed top-16 right-0 bottom-0 z-50 flex w-[420px] flex-col border-l border-line-subtle bg-surface-sheet shadow-[var(--shadow-sheet-side)] outline-none"
 	>
 		{@render header()}
 		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">{@render body()}</div>
 		{@render footer()}
-	</aside>
+	</div>
 {:else}
 	<BottomSheet bind:snap {onClose} label={incident.title} {header} {footer}>
 		{@render body()}
@@ -349,7 +354,14 @@
 
 {#if viewer !== null && media[viewer]}
 	{@const url = media[viewer]}
-	<div role="dialog" aria-label={incident.title} class="fixed inset-0 z-[80] flex flex-col bg-[#000] text-white">
+	<div
+		use:dialogTrap={{ onClose: () => (viewer = null), initialFocus: 'container' }}
+		role="dialog"
+		aria-modal="true"
+		aria-label={incident.title}
+		tabindex="-1"
+		class="fixed inset-0 z-[80] flex flex-col bg-surface-media text-fg-on-media outline-none"
+	>
 		<div class="flex items-center justify-between px-2 pt-[calc(env(safe-area-inset-top)+8px)] pb-2">
 			<IconButton icon={X} label={t('close')} variant="media" onclick={() => (viewer = null)} />
 			<span class="num text-body-sm font-bold">{viewer + 1} / {media.length}</span>
@@ -360,7 +372,7 @@
 				rel="noopener"
 				aria-label={t('save')}
 				title={t('save')}
-				class="grid h-11 w-11 place-items-center rounded-md border border-[rgba(255,255,255,.12)] bg-[rgba(7,9,12,.66)] text-white"
+				class="grid h-11 w-11 place-items-center rounded-md border border-line-media-ctrl bg-surface-media-ctrl text-fg-on-media"
 			>
 				<Download size={20} />
 			</a>

@@ -1,50 +1,58 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import 'maplibre-gl/dist/maplibre-gl.css';
-	import { lanternStyle, type MapTheme } from '$lib/mapStyle';
-	import type { Map } from 'maplibre-gl';
+	import type { MapTheme } from '$lib/mapStyle';
 
 	let { lng, lat, theme = 'dark' }: { lng: number; lat: number; theme?: MapTheme } = $props();
 
-	let container = $state<HTMLDivElement | undefined>(undefined);
-	let map: Map | undefined;
+	const ZOOM = 15;
+	const TILE = 256;
 
-	onMount(() => {
-		const node = container;
-		if (!node) return;
-		let disposed = false;
-		void (async () => {
-			const [maplibregl, style] = await Promise.all([
-				import('maplibre-gl').then((module) => module.default),
-				lanternStyle(document.documentElement.dataset.theme === 'light' ? 'light' : theme)
-			]);
-			if (disposed) return;
-			map = new maplibregl.Map({
-				container: node,
-				style,
-				center: [lng, lat],
-				zoom: 15,
-				interactive: false,
-				attributionControl: false
-			});
-		})();
-		return () => {
-			disposed = true;
-			map?.remove();
-		};
-	});
-
-	$effect(() => {
-		map?.jumpTo({ center: [lng, lat] });
+	// Lightweight slippy-tile preview (no second WebGL context) using the same cached Canvas basemap.
+	const grid = $derived.by(() => {
+		const n = 2 ** ZOOM;
+		const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+		const rad = (clampedLat * Math.PI) / 180;
+		const fx = ((lng + 180) / 360) * n;
+		const fy = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n;
+		const cx = Math.floor(fx);
+		const cy = Math.floor(fy);
+		const offsetX = (fx - cx) * TILE;
+		const offsetY = (fy - cy) * TILE;
+		const flavour = theme === 'light' ? 'World_Light_Gray_Base' : 'World_Dark_Gray_Base';
+		const tiles: { key: string; url: string; dx: number; dy: number }[] = [];
+		for (let dx = -1; dx <= 1; dx++) {
+			for (let dy = -1; dy <= 1; dy++) {
+				const x = ((cx + dx) % n + n) % n;
+				const y = cy + dy;
+				if (y < 0 || y >= n) continue;
+				tiles.push({
+					key: `${flavour}-${x}-${y}`,
+					url: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${flavour}/MapServer/tile/${ZOOM}/${y}/${x}`,
+					dx,
+					dy
+				});
+			}
+		}
+		return { tiles, offsetX, offsetY };
 	});
 </script>
 
-<div class="relative h-full w-full bg-map-bg" aria-hidden="true">
-	<div class="h-full w-full" bind:this={container}></div>
-	<!-- Draft pin: Beacon disc, white ring, white stem, ground shadow. Tip sits on the centre. -->
+<div class="relative h-full w-full overflow-hidden bg-map-bg" aria-hidden="true">
+	{#each grid.tiles as tile (tile.key)}
+		<img
+			src={tile.url}
+			alt=""
+			width={TILE}
+			height={TILE}
+			decoding="async"
+			draggable="false"
+			class="pointer-events-none absolute max-w-none select-none"
+			style="left:calc(50% + {tile.dx * TILE - grid.offsetX}px);top:calc(50% + {tile.dy * TILE - grid.offsetY}px);width:{TILE}px;height:{TILE}px"
+		/>
+	{/each}
+	<!-- Draft pin: Accent disc, white ring, white stem, ground shadow. Tip sits on the centre. -->
 	<span class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full">
-		<span class="absolute -bottom-[3px] left-1/2 h-1.5 w-4 -translate-x-1/2 rounded-[50%] bg-[rgba(0,0,0,.45)]"></span>
-		<span class="relative block h-7 w-7 rounded-full border-[3px] border-white bg-beacon-400 shadow-[0_2px_6px_rgba(0,0,0,.4)]"></span>
+		<span class="absolute -bottom-[3px] left-1/2 h-1.5 w-4 -translate-x-1/2 rounded-[50%] bg-[var(--scrim)]"></span>
+		<span class="relative block h-7 w-7 rounded-full border-[3px] border-white bg-accent shadow-pop"></span>
 		<span class="mx-auto block h-3 w-[3px] bg-white"></span>
 	</span>
 </div>
