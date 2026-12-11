@@ -9,7 +9,7 @@
 	import { LABEL_FONT, lanternStyle, type MapTheme } from '$lib/mapStyle';
 	import { squareGrid } from '$lib/squares';
 	import { CATEGORY_META, mapPalette, SEVERITY_META } from '$lib/tokens';
-	import { isCategory, isSeverity, type Incident, type TileBounds, type Viewport } from '$lib/types';
+	import { isCategory, isEventCategory, isSeverity, type Incident, type TileBounds, type Viewport } from '$lib/types';
 	import { chrome, pushToast } from '$lib/ui.svelte';
 	import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
 	import type { ExpressionSpecification, GeoJSONSource, Map, Popup } from 'maplibre-gl';
@@ -110,20 +110,25 @@
 	function collection(): FeatureCollection<Point> {
 		return {
 			type: 'FeatureCollection',
-			features: incidents.map((incident) => ({
-				type: 'Feature',
-				geometry: { type: 'Point', coordinates: [incident.lng, incident.lat] },
-				properties: {
-					id: incident.id,
-					category: incident.is_sos ? 'sos' : incident.category,
-					severity: incident.severity,
-					sevRank: SEVERITY_META[incident.severity]?.rank ?? 2,
-					status: incident.status,
-					is_sos: incident.is_sos,
-					title: incident.title,
-					created_at: incident.created_at
-				}
-			}))
+			features: incidents.map((incident) => {
+				const category = incident.is_sos ? 'sos' : incident.category;
+				const isEvent = isEventCategory(category);
+				return {
+					type: 'Feature',
+					geometry: { type: 'Point', coordinates: [incident.lng, incident.lat] },
+					properties: {
+						id: incident.id,
+						category,
+						is_event: isEvent,
+						severity: incident.severity,
+						sevRank: isEvent ? 1 : (SEVERITY_META[incident.severity]?.rank ?? 2),
+						status: incident.status,
+						is_sos: incident.is_sos,
+						title: incident.title,
+						created_at: incident.created_at
+					}
+				};
+			})
 		};
 	}
 
@@ -329,17 +334,22 @@
 			layout: {
 				'icon-image': ['concat', 'm-', ['get', 'category'], '-', ['get', 'status']],
 				'icon-size': [
-					'match',
-					['get', 'severity'],
-					'low',
-					SEVERITY_META.low.iconSize,
-					'medium',
+					'case',
+					['boolean', ['get', 'is_event'], false],
 					SEVERITY_META.medium.iconSize,
-					'high',
-					SEVERITY_META.high.iconSize,
-					'critical',
-					SEVERITY_META.critical.iconSize,
-					SEVERITY_META.medium.iconSize
+					[
+						'match',
+						['get', 'severity'],
+						'low',
+						SEVERITY_META.low.iconSize,
+						'medium',
+						SEVERITY_META.medium.iconSize,
+						'high',
+						SEVERITY_META.high.iconSize,
+						'critical',
+						SEVERITY_META.critical.iconSize,
+						SEVERITY_META.medium.iconSize
+					]
 				],
 				'icon-allow-overlap': true,
 				'icon-anchor': 'center',
@@ -497,15 +507,20 @@
 					const feature = event.features?.[0];
 					const props = feature?.properties;
 					if (!props || feature.geometry.type !== 'Point') return;
+					const category = isCategory(String(props.category)) ? String(props.category) : 'other';
+					const isEvent = Boolean(props.is_event) || isEventCategory(category);
 					const severity = isSeverity(String(props.severity)) ? (String(props.severity) as keyof typeof SEVERITY_META) : 'medium';
 					const meta = SEVERITY_META[severity];
-					const critical = severity === 'critical';
+					const critical = !isEvent && severity === 'critical';
+					const pillHtml = isEvent
+						? `<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--surface-raised);color:var(--text-primary)">${escapeHtml(t(`cat_${category}`))}</span>`
+						: `<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 8px;border-radius:8px;border:1px solid ${critical ? 'var(--border-danger)' : 'var(--border-subtle)'};background:${critical ? 'var(--alarm-tint)' : 'var(--surface-raised)'};color:${critical ? 'var(--text-danger)' : 'var(--text-primary)'}">${meterHtml(meta.rank, `var(--color-sev-${severity})`)}${escapeHtml(t(`sev_${severity}`))}</span>`;
 					const html = `<div style="display:flex;gap:10px;width:228px">
-						${categoryTileHtml(String(props.category), 32, 10)}
+						${categoryTileHtml(category, 32, 10)}
 						<div style="min-width:0">
 							<p class="text-body-sm font-bold text-fg" style="line-height:20px">${escapeHtml(String(props.title ?? ''))}</p>
 							<div class="text-caption text-fg-tertiary" style="margin-top:6px;display:flex;align-items:center;gap:8px;font-weight:400">
-								<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 8px;border-radius:8px;border:1px solid ${critical ? 'var(--border-danger)' : 'var(--border-subtle)'};background:${critical ? 'var(--alarm-tint)' : 'var(--surface-raised)'};color:${critical ? 'var(--text-danger)' : 'var(--text-primary)'}">${meterHtml(meta.rank, `var(--color-sev-${severity})`)}${escapeHtml(t(`sev_${severity}`))}</span>
+								${pillHtml}
 								${escapeHtml(timeAgo(String(props.created_at)))}
 							</div>
 						</div>

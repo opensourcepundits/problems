@@ -1,4 +1,4 @@
-export const CATEGORIES = [
+export const PROBLEM_CATEGORIES = [
 	'fire',
 	'looting',
 	'casualty',
@@ -11,10 +11,25 @@ export const CATEGORIES = [
 	'other'
 ] as const;
 
+export const EVENT_CATEGORIES = [
+	'concert',
+	'opening',
+	'seasonal_specials',
+	'volunteering_opportunity'
+] as const;
+
+export const CATEGORIES = [...PROBLEM_CATEGORIES, ...EVENT_CATEGORIES] as const;
+
+export const MAP_LAYERS = ['problems', 'events'] as const;
+
 export const SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
 export const STATUSES = ['unverified', 'verified', 'resolved', 'debunked'] as const;
 
+export type ProblemCategory = (typeof PROBLEM_CATEGORIES)[number];
+export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 export type Category = (typeof CATEGORIES)[number];
+export type MapLayer = (typeof MAP_LAYERS)[number];
+export type LayerVisibility = Record<MapLayer, boolean>;
 export type Severity = (typeof SEVERITIES)[number];
 export type Status = (typeof STATUSES)[number];
 export type VoteType = 'confirm' | 'deny';
@@ -108,6 +123,18 @@ export const TIME_WINDOWS = [
 
 export function isCategory(value: string): value is Category {
 	return (CATEGORIES as readonly string[]).includes(value);
+}
+
+export function isEventCategory(value: string): value is EventCategory {
+	return (EVENT_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function isProblemCategory(value: string): value is ProblemCategory {
+	return (PROBLEM_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function layerOfCategory(category: Category): MapLayer {
+	return isEventCategory(category) ? 'events' : 'problems';
 }
 
 export function isSeverity(value: string): value is Severity {

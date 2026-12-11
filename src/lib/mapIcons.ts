@@ -8,15 +8,19 @@ import {
 	CircleDot,
 	Construction,
 	Flame,
+	HandHeart,
 	HeartPulse,
+	Music,
+	PartyPopper,
 	Siren,
+	Sparkles,
 	Store,
 	Waves,
 	X,
 	ZapOff,
 	type IconNode
 } from 'lucide';
-import type { Category, Status } from '$lib/types';
+import { isEventCategory, type Category, type Status } from '$lib/types';
 import { CATEGORY_META, mapPalette, type MapPalette, type MapThemeName } from '$lib/tokens';
 
 const SIZE = 64;
@@ -32,7 +36,11 @@ export const GLYPH: Record<Category, IconNode> = {
 	structural_collapse: Building2,
 	power_outage: ZapOff,
 	sos: Siren,
-	other: CircleDot
+	other: CircleDot,
+	concert: Music,
+	opening: PartyPopper,
+	seasonal_specials: Sparkles,
+	volunteering_opportunity: HandHeart
 };
 
 type Ring = 'dashed' | 'solid' | 'muted';
@@ -108,12 +116,14 @@ export function markerImage(
 	const palette = mapPalette(theme);
 	const ctx = canvas();
 	const sos = category === 'sos';
-	// Drop shadow separates the disc from the basemap.
+	const event = isEventCategory(category);
+	// Drop shadow separates the marker from the basemap.
 	ctx.shadowColor = theme === 'light' ? 'rgba(12,16,21,.30)' : 'rgba(0,0,0,.55)';
 	ctx.shadowBlur = 6;
 	ctx.shadowOffsetY = 2;
 	ctx.beginPath();
-	ctx.arc(32, 32, RADIUS, 0, Math.PI * 2);
+	if (event) ctx.roundRect(7, 7, 50, 50, 14);
+	else ctx.arc(32, 32, RADIUS, 0, Math.PI * 2);
 	ctx.fillStyle = sos ? palette.sos : status === 'resolved' ? palette.resolvedFill : CATEGORY_META[category].color;
 	ctx.fill();
 	ctx.shadowColor = 'transparent';

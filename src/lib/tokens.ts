@@ -17,7 +17,11 @@ export const CATEGORY_META: Record<Category, { label: string; icon: string; colo
 	structural_collapse: { label: 'Structural Collapse', icon: 'Building2', color: '#c9a98d' },
 	power_outage: { label: 'Power Outage', icon: 'ZapOff', color: '#b8e04b' },
 	sos: { label: 'SOS', icon: 'Siren', color: '#dc2626' },
-	other: { label: 'Other', icon: 'CircleDot', color: '#9aa4b2' }
+	other: { label: 'Other', icon: 'CircleDot', color: '#9aa4b2' },
+	concert: { label: 'Concert', icon: 'Music', color: '#e879f9' },
+	opening: { label: 'Opening', icon: 'PartyPopper', color: '#38bdf8' },
+	seasonal_specials: { label: 'Seasonal specials', icon: 'Sparkles', color: '#fbbf24' },
+	volunteering_opportunity: { label: 'Volunteering opportunity', icon: 'HandHeart', color: '#4ade80' }
 };
 
 export const CATEGORY_LABEL = Object.fromEntries(
