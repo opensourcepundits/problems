@@ -120,6 +120,7 @@
 						id: incident.id,
 						category,
 						is_event: isEvent,
+						location_precision: incident.location_precision,
 						severity: incident.severity,
 						sevRank: isEvent ? 1 : (SEVERITY_META[incident.severity]?.rank ?? 2),
 						status: incident.status,
@@ -196,7 +197,7 @@
 		for (const id of ['zones-fill', 'zones-line', 'zones-hover', 'zones-selected']) {
 			if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', zones);
 		}
-		for (const id of ['focus-line', 'critical-glow', 'critical-ring', 'sos-pulse-a', 'sos-pulse-b', 'clusters', 'clusters-sos-dot', 'cluster-count', 'unclustered']) {
+		for (const id of ['focus-line', 'approximate-area', 'critical-glow', 'critical-ring', 'sos-pulse-a', 'sos-pulse-b', 'clusters', 'clusters-sos-dot', 'cluster-count', 'unclustered']) {
 			if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', pins);
 		}
 	}
@@ -254,6 +255,20 @@
 		});
 		const loose: ExpressionSpecification = ['!', ['has', 'point_count']];
 		const live: ExpressionSpecification = ['match', ['get', 'status'], ['debunked', 'resolved'], false, true];
+		local.addLayer({
+			id: 'approximate-area',
+			type: 'circle',
+			source: 'incidents',
+			filter: ['all', loose, ['==', ['get', 'location_precision'], 'approximate']],
+			paint: {
+				'circle-radius': 34,
+				'circle-color': palette.zoneSelected,
+				'circle-opacity': 0.14,
+				'circle-stroke-color': palette.zoneSelected,
+				'circle-stroke-width': 1.5,
+				'circle-stroke-opacity': 0.55
+			}
+		});
 		local.addLayer({
 			id: 'critical-glow',
 			type: 'circle',
@@ -512,8 +527,9 @@
 					const severity = isSeverity(String(props.severity)) ? (String(props.severity) as keyof typeof SEVERITY_META) : 'medium';
 					const meta = SEVERITY_META[severity];
 					const critical = !isEvent && severity === 'critical';
+					const isApprox = String(props.location_precision) === 'approximate';
 					const pillHtml = isEvent
-						? `<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--surface-raised);color:var(--text-primary)">${escapeHtml(t(`cat_${category}`))}</span>`
+						? `<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--surface-raised);color:var(--text-primary)">${escapeHtml(t(`cat_${category}`))}${isApprox ? ` · ${escapeHtml(t('loc_approx_short'))}` : ''}</span>`
 						: `<span class="text-caption font-bold" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 8px;border-radius:8px;border:1px solid ${critical ? 'var(--border-danger)' : 'var(--border-subtle)'};background:${critical ? 'var(--alarm-tint)' : 'var(--surface-raised)'};color:${critical ? 'var(--text-danger)' : 'var(--text-primary)'}">${meterHtml(meta.rank, `var(--color-sev-${severity})`)}${escapeHtml(t(`sev_${severity}`))}</span>`;
 					const html = `<div style="display:flex;gap:10px;width:228px">
 						${categoryTileHtml(category, 32, 10)}

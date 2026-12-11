@@ -34,6 +34,9 @@ export type Severity = (typeof SEVERITIES)[number];
 export type Status = (typeof STATUSES)[number];
 export type VoteType = 'confirm' | 'deny';
 
+export type LocationPrecision = 'exact' | 'approximate';
+export type EventTimePhase = 'past' | 'ongoing' | 'upcoming';
+
 export type Incident = {
 	id: string;
 	user_id: string | null;
@@ -54,6 +57,32 @@ export type Incident = {
 	comment_count: number;
 	author_name: string | null;
 	source_url: string | null;
+	location_precision: LocationPrecision;
+	contact_info: string | null;
+	event_starts_at: string | null;
+	event_ends_at: string | null;
+};
+
+export type OrganizerProfile = {
+	user_id: string;
+	email: string;
+	display_name: string;
+	organization: string | null;
+	contact_info: string | null;
+	allowed_categories: EventCategory[];
+	can_create_events: boolean;
+	revoked_at: string | null;
+};
+
+export type PublicOrganizer = {
+	user_id: string;
+	display_name: string;
+	organization: string | null;
+	is_active: boolean;
+	past_count: number;
+	ongoing_count: number;
+	upcoming_count: number;
+	total_count: number;
 };
 
 export type IncidentComment = {
@@ -135,6 +164,22 @@ export function isProblemCategory(value: string): value is ProblemCategory {
 
 export function layerOfCategory(category: Category): MapLayer {
 	return isEventCategory(category) ? 'events' : 'problems';
+}
+
+export function eventTimePhase(
+	event: Pick<Incident, 'event_starts_at' | 'event_ends_at' | 'created_at'>,
+	now = Date.now()
+): EventTimePhase {
+	const startMs = new Date(event.event_starts_at ?? event.created_at).getTime();
+	const defaultDurationMs = event.event_starts_at ? 3 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+	const endMs = event.event_ends_at ? new Date(event.event_ends_at).getTime() : startMs + defaultDurationMs;
+	if (now < startMs) return 'upcoming';
+	if (now <= endMs) return 'ongoing';
+	return 'past';
+}
+
+export function canOrganizerCreateEvents(organizer: OrganizerProfile | null | undefined): boolean {
+	return Boolean(organizer && organizer.can_create_events && !organizer.revoked_at && organizer.allowed_categories.length > 0);
 }
 
 export function isSeverity(value: string): value is Severity {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import {
+		CalendarRange,
 		Check,
 		ChevronDown,
 		Crosshair,
@@ -9,9 +10,11 @@
 		Layers,
 		MapPin,
 		Minus,
+		PanelLeftOpen,
 		Plus,
 		RefreshCw,
 		ShieldCheck,
+		Sparkles,
 		SquareDashed,
 		X
 	} from 'lucide-svelte';
@@ -19,6 +22,7 @@
 	import EmergencySosButton from '$lib/components/EmergencySosButton.svelte';
 	import IncidentCard from '$lib/components/IncidentCard.svelte';
 	import MapPinView from '$lib/components/MapPinView.svelte';
+	import OrganizerSidebar from '$lib/components/OrganizerSidebar.svelte';
 	import PlaceSearch from '$lib/components/PlaceSearch.svelte';
 	import ReportModal from '$lib/components/ReportModal.svelte';
 	import AlertTag from '$lib/components/ui/AlertTag.svelte';
@@ -38,6 +42,7 @@
 	import { createSupabaseBrowserClient, supabaseConfigProblem } from '$lib/supabaseClient';
 	import { CATEGORY_META, mapPalette } from '$lib/tokens';
 	import {
+		canOrganizerCreateEvents,
 		EVENT_CATEGORIES,
 		HOME_VIEWPORT,
 		isEventCategory,
@@ -70,8 +75,12 @@
 	let focusBounds = $state<[[number, number], [number, number]] | null>(null);
 	let loaded = $state<Incident[]>([]);
 	let selectedId = $state<string | null>(null);
+	let inspectedEvent = $state<Incident | null>(null);
 	let sheetSnap = $state<'peek' | 'full'>('peek');
+	let sidebarOpen = $state(false);
+	let sidebarUserId = $state<string | null>(null);
 	let reportOpen = $state(false);
+	let reportInitialLayer = $state<MapLayer>('problems');
 	let pickingPin = $state(false);
 	let draftPin = $state<{ lng: number; lat: number } | null>(null);
 	let pinBeforePick: { lng: number; lat: number } | null = null;
@@ -123,7 +132,11 @@
 		}, {})
 	);
 	const allLayersOff = $derived(!layers.problems && !layers.events);
-	const selected = $derived(loaded.find((incident) => incident.id === selectedId) ?? null);
+	const canPostEvents = $derived(canOrganizerCreateEvents(data.organizer));
+	const selected = $derived(
+		loaded.find((incident) => incident.id === selectedId) ??
+			(inspectedEvent?.id === selectedId ? inspectedEvent : null)
+	);
 	const windowLabel = $derived(t(`s${hours}`));
 	const statusState = $derived(
 		loading ? 'updating' : offline ? 'offline' : error ? 'error' : ('live' as const)
@@ -162,18 +175,41 @@
 		}
 	}
 
-	function openReport() {
+	function openReport(preferredLayer?: MapLayer) {
 		draftPin = null;
 		pickingPin = false;
 		pendingPlace = '';
 		placeName = '';
 		selectedId = null;
+		inspectedEvent = null;
+		reportInitialLayer =
+			preferredLayer === 'events' && canPostEvents
+				? 'events'
+				: !layers.problems && layers.events && canPostEvents
+					? 'events'
+					: 'problems';
 		reportOpen = true;
 	}
 
 	function select(id: string) {
 		selectedId = id;
+		if (inspectedEvent && inspectedEvent.id !== id) inspectedEvent = null;
 		sheetSnap = 'peek';
+	}
+
+	function openOrganizerSidebar(userId: string | null = null) {
+		sidebarUserId = userId;
+		sidebarOpen = true;
+	}
+
+	function selectSidebarEvent(incident: Incident) {
+		if (!layers.events) layers = { ...layers, events: true };
+		mode = 'pins';
+		inspectedEvent = incident;
+		selectedId = incident.id;
+		sheetSnap = 'peek';
+		viewport = { center: [incident.lng, incident.lat], zoom: Math.max(viewport.zoom, 14) };
+		if (!chrome.desktop) sidebarOpen = false;
 	}
 
 	function drillDown(tile: TileBounds) {
@@ -443,7 +479,9 @@
 
 	{#if mode === 'grid' && !pickingPin}
 		<div
-			class="glass absolute bottom-[calc(126px+env(safe-area-inset-bottom))] left-3 z-[15] flex max-w-[calc(100%-76px)] flex-wrap items-center gap-2.5 rounded-lg py-1.5 pr-1.5 pl-3 lg:bottom-11 lg:max-w-none lg:flex-nowrap lg:gap-3"
+			class="glass absolute bottom-[calc(126px+env(safe-area-inset-bottom))] left-3 z-[15] flex max-w-[calc(100%-76px)] flex-wrap items-center gap-2.5 rounded-lg py-1.5 pr-1.5 pl-3 transition-[left] duration-200 lg:bottom-11 lg:max-w-none lg:flex-nowrap lg:gap-3 {sidebarOpen
+				? 'lg:left-[372px]'
+				: ''}"
 		>
 			<div>
 				<p class="mb-1 text-micro font-bold text-fg-secondary">{t('reports_per_square')}</p>
@@ -504,12 +542,24 @@
 		</div>
 	{/if}
 
+	<!-- Desktop collapsible Organizer Events sidebar handle (left edge). -->
+	{#if !pickingPin && !reportOpen && !sidebarOpen}
+		<button
+			type="button"
+			class="glass press absolute top-[64px] left-3 z-20 hidden h-10 items-center gap-2 rounded-md border-line-strong px-3 text-label font-bold text-fg hover:bg-surface-raised lg:inline-flex"
+			onclick={() => openOrganizerSidebar(null)}
+		>
+			<PanelLeftOpen size={17} class="text-fg-accent" />
+			<span>{t('organizer_events')}</span>
+		</button>
+	{/if}
+
 	<!-- Desktop Google Maps-style Layers control floats bottom-left above attribution (and above heat legend in grid mode). -->
 	{#if !pickingPin && !reportOpen}
 		<div
-			class="absolute left-3 z-20 hidden transition-[bottom] duration-200 lg:block {mode === 'grid'
+			class="absolute left-3 z-20 hidden transition-[bottom,left] duration-200 lg:block {mode === 'grid'
 				? 'bottom-[118px]'
-				: 'bottom-11'}"
+				: 'bottom-11'} {sidebarOpen ? 'lg:left-[372px]' : ''}"
 		>
 			<MapLayersControl {layers} counts={layerCounts} placement="bottom-left" onToggle={toggleLayer} />
 		</div>
@@ -616,7 +666,16 @@
 					</div>
 				{/if}
 				{#if !reportOpen && !selected}
-					<div class="pointer-events-auto">
+					<div class="pointer-events-auto flex items-start gap-2">
+						<button
+							type="button"
+							aria-label={t('organizer_events')}
+							title={t('organizer_events')}
+							class="glass press grid h-11 w-11 place-items-center rounded-md border-line-strong text-fg hover:bg-surface-raised"
+							onclick={() => openOrganizerSidebar(null)}
+						>
+							<CalendarRange size={19} class="text-fg-accent" />
+						</button>
 						<MapLayersControl {layers} counts={layerCounts} placement="top-right" onToggle={toggleLayer} />
 					</div>
 				{/if}
@@ -661,17 +720,32 @@
 				{#if settingsOpen && chrome.desktop}
 					<button type="button" tabindex="-1" aria-label={t('close')} class="fixed inset-0 z-[1] cursor-default" onclick={() => (settingsOpen = false)}></button>
 					<div class="absolute top-[50px] right-0 z-[2]">
-						<SettingsPanel layout="desktop" onClose={() => (settingsOpen = false)} />
+						<SettingsPanel
+							layout="desktop"
+							organizer={data.organizer}
+							signedInEmail={data.user?.email ?? null}
+							onOpenMyEvents={data.organizer ? () => openOrganizerSidebar(data.organizer!.user_id) : undefined}
+							onClose={() => (settingsOpen = false)}
+						/>
 					</div>
 				{/if}
 			</div>
-			<Button icon={Plus} onclick={openReport}>{t('report_incident')}</Button>
+			{#if canPostEvents}
+				<Button variant="secondary" icon={Sparkles} onclick={() => openReport('events')}>
+					{t('add_event')}
+				</Button>
+			{/if}
+			<Button icon={Plus} onclick={() => openReport('problems')}>{t('report_incident')}</Button>
 		</header>
 		{#if configProblem || offline || error}
-			<div class="px-3 pt-2">{@render banner()}</div>
+			<div class="px-3 pt-2 {sidebarOpen ? 'pl-[372px]' : ''}">{@render banner()}</div>
 		{/if}
 		{#if !allLayersOff || alert?.active}
-			<div class="pointer-events-none flex items-center gap-2 py-2 {alert?.active ? 'pr-4 pl-1' : 'px-1'}">
+			<div
+				class="pointer-events-none flex items-center gap-2 py-2 transition-[padding] duration-200 {alert?.active
+					? 'pr-4 pl-1'
+					: 'px-1'} {sidebarOpen ? 'pl-[368px]' : ''}"
+			>
 				{#if !allLayersOff}
 					<div class="glass pointer-events-auto min-w-0 overflow-hidden rounded-[14px] px-0.5 {alert?.active ? 'shrink' : 'max-w-[calc(100%-80px)]'}">
 						{@render chips()}
@@ -683,14 +757,30 @@
 			</div>
 		{/if}
 		{#if bounds && mode === 'pins'}
-			<div class="glass ml-3 w-fit rounded-[14px] pt-1.5">{@render zoneRow()}</div>
+			<div class="glass w-fit rounded-[14px] pt-1.5 transition-[margin] duration-200 {sidebarOpen ? 'ml-[372px]' : 'ml-3'}">
+				{@render zoneRow()}
+			</div>
 		{/if}
 	</div>
 {/if}
 
 {#if settingsOpen && !chrome.desktop}
-	<SettingsPanel onClose={() => (settingsOpen = false)} />
+	<SettingsPanel
+		organizer={data.organizer}
+		signedInEmail={data.user?.email ?? null}
+		onOpenMyEvents={data.organizer ? () => openOrganizerSidebar(data.organizer!.user_id) : undefined}
+		onClose={() => (settingsOpen = false)}
+	/>
 {/if}
+
+<OrganizerSidebar
+	open={sidebarOpen && !pickingPin && !reportOpen}
+	selectedUserId={sidebarUserId}
+	fallbackIncidents={loaded}
+	onClose={() => (sidebarOpen = false)}
+	onSelectUser={(userId) => (sidebarUserId = userId)}
+	onSelectEvent={selectSidebarEvent}
+/>
 
 <!-- Mobile action bar: Report on the left, SOS on the right, in the thumb zone. -->
 {#if !pickingPin && !reportOpen && !selected}
@@ -698,7 +788,7 @@
 		class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end gap-3 bg-gradient-to-t from-[var(--action-fade)] to-transparent px-3 pt-7 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden"
 	>
 		<div class="pointer-events-auto min-w-0 flex-1 pb-2.5">
-			<Button size="lg" icon={Plus} fullWidth class="shadow-[var(--shadow-cta)]" onclick={openReport}>
+			<Button size="lg" icon={Plus} fullWidth class="shadow-[var(--shadow-cta)]" onclick={() => openReport()}>
 				<span class="truncate">{t('report_incident')}</span>
 			</Button>
 		</div>
@@ -733,7 +823,8 @@
 		lat={draftPin?.lat ?? null}
 		lng={draftPin?.lng ?? null}
 		{placeName}
-		initialLayer={!layers.problems && layers.events ? 'events' : 'problems'}
+		initialLayer={reportInitialLayer}
+		organizer={data.organizer}
 		onClose={() => {
 			reportOpen = false;
 			pickingPin = false;
@@ -754,8 +845,12 @@
 	<IncidentCard
 		incident={selected}
 		bind:snap={sheetSnap}
-		onClose={() => (selectedId = null)}
+		onClose={() => {
+			selectedId = null;
+			inspectedEvent = null;
+		}}
 		onChanged={() => void load()}
+		onInspectOrganizer={(userId) => openOrganizerSidebar(userId)}
 	/>
 {/if}
 

@@ -36,6 +36,10 @@ export type Database = {
 					is_sos: boolean;
 					hidden: boolean;
 					source_url: string | null;
+					location_precision: 'exact' | 'approximate';
+					contact_info: string | null;
+					event_starts_at: string | null;
+					event_ends_at: string | null;
 					created_at: string;
 					updated_at: string;
 				};
@@ -52,6 +56,10 @@ export type Database = {
 					is_sos?: boolean;
 					hidden?: boolean;
 					source_url?: string | null;
+					location_precision?: 'exact' | 'approximate';
+					contact_info?: string | null;
+					event_starts_at?: string | null;
+					event_ends_at?: string | null;
 					created_at?: string;
 					updated_at?: string;
 				};
@@ -65,6 +73,10 @@ export type Database = {
 					status?: Database['public']['Enums']['incident_status'];
 					hidden?: boolean;
 					source_url?: string | null;
+					location_precision?: 'exact' | 'approximate';
+					contact_info?: string | null;
+					event_starts_at?: string | null;
+					event_ends_at?: string | null;
 				};
 				Relationships: [];
 			};
@@ -165,6 +177,78 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			organizer_invites: {
+				Row: {
+					id: string;
+					token: string;
+					label: string | null;
+					allowed_categories: string[];
+					expires_at: string;
+					used_at: string | null;
+					used_by: string | null;
+					revoked_at: string | null;
+					created_at: string;
+				};
+				Insert: {
+					id?: string;
+					token: string;
+					label?: string | null;
+					allowed_categories?: string[];
+					expires_at: string;
+					used_at?: string | null;
+					used_by?: string | null;
+					revoked_at?: string | null;
+					created_at?: string;
+				};
+				Update: {
+					label?: string | null;
+					allowed_categories?: string[];
+					expires_at?: string;
+					used_at?: string | null;
+					used_by?: string | null;
+					revoked_at?: string | null;
+				};
+				Relationships: [];
+			};
+			organizer_accounts: {
+				Row: {
+					user_id: string;
+					email: string;
+					display_name: string;
+					organization: string | null;
+					contact_info: string | null;
+					allowed_categories: string[];
+					can_create_events: boolean;
+					revoked_at: string | null;
+					invite_id: string | null;
+					created_at: string;
+					updated_at: string;
+				};
+				Insert: {
+					user_id: string;
+					email: string;
+					display_name: string;
+					organization?: string | null;
+					contact_info?: string | null;
+					allowed_categories?: string[];
+					can_create_events?: boolean;
+					revoked_at?: string | null;
+					invite_id?: string | null;
+					created_at?: string;
+					updated_at?: string;
+				};
+				Update: {
+					email?: string;
+					display_name?: string;
+					organization?: string | null;
+					contact_info?: string | null;
+					allowed_categories?: string[];
+					can_create_events?: boolean;
+					revoked_at?: string | null;
+					updated_at?: string;
+				};
+				Relationships: [];
+			};
 		};
 		Views: {
 			[_ in never]: never;
@@ -183,6 +267,10 @@ export type Database = {
 					p_is_sos?: boolean;
 					p_client_key?: string | null;
 					p_source_url?: string | null;
+					p_location_precision?: string | null;
+					p_contact_info?: string | null;
+					p_event_starts_at?: string | null;
+					p_event_ends_at?: string | null;
 				};
 				Returns: string;
 			};
@@ -215,6 +303,53 @@ export type Database = {
 					comment_count: number;
 					author_name: string | null;
 					source_url?: string | null;
+					location_precision?: string | null;
+					contact_info?: string | null;
+					event_starts_at?: string | null;
+					event_ends_at?: string | null;
+				}[];
+			};
+			get_event_organizers: {
+				Args: Record<string, never>;
+				Returns: {
+					user_id: string;
+					display_name: string;
+					organization: string | null;
+					is_active: boolean;
+					past_count: number;
+					ongoing_count: number;
+					upcoming_count: number;
+					total_count: number;
+				}[];
+			};
+			get_organizer_events: {
+				Args: {
+					p_user_id?: string | null;
+				};
+				Returns: {
+					id: string;
+					user_id: string | null;
+					title: string;
+					description: string | null;
+					category: string;
+					severity: string;
+					lng: number;
+					lat: number;
+					address_hint: string | null;
+					media_urls: string[] | null;
+					status: string;
+					is_sos: boolean;
+					created_at: string;
+					updated_at: string;
+					confirm_count: number;
+					deny_count: number;
+					comment_count: number;
+					author_name: string | null;
+					source_url?: string | null;
+					location_precision?: string | null;
+					contact_info?: string | null;
+					event_starts_at?: string | null;
+					event_ends_at?: string | null;
 				}[];
 			};
 			set_incident_resolved: {
