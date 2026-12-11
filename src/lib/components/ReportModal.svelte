@@ -1,5 +1,20 @@
 <script lang="ts">
-	import { Camera, Check, Link, LoaderCircle, LocateFixed, MapPin, MapPinOff, RotateCcw, Send, Sparkles, TriangleAlert, X } from 'lucide-svelte';
+	import {
+		CalendarClock,
+		Camera,
+		Check,
+		Link,
+		LoaderCircle,
+		LocateFixed,
+		MapPin,
+		MapPinOff,
+		Phone,
+		RotateCcw,
+		Send,
+		Sparkles,
+		TriangleAlert,
+		X
+	} from 'lucide-svelte';
 	import { onDestroy, type Snippet } from 'svelte';
 	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { createIncident, currentPosition, RateLimitError, uploadEvidence } from '$lib/api';
@@ -8,12 +23,15 @@
 	import { createSupabaseBrowserClient } from '$lib/supabaseClient';
 	import { CATEGORY_META } from '$lib/tokens';
 	import {
-		EVENT_CATEGORIES,
+		canOrganizerCreateEvents,
 		layerOfCategory,
 		PROBLEM_CATEGORIES,
 		SEVERITIES,
 		type Category,
+		type EventCategory,
+		type LocationPrecision,
 		type MapLayer,
+		type OrganizerProfile,
 		type Severity
 	} from '$lib/types';
 	import { chrome, pushToast } from '$lib/ui.svelte';
@@ -34,6 +52,7 @@
 		lng,
 		placeName = '',
 		initialLayer = 'problems',
+		organizer = null,
 		onClose,
 		onCreated,
 		onDropPin,
@@ -44,15 +63,27 @@
 		lng: number | null;
 		placeName?: string;
 		initialLayer?: MapLayer;
+		organizer?: OrganizerProfile | null;
 		onClose: () => void;
 		onCreated: (id: string, lng: number, lat: number, layer: MapLayer) => void;
 		onDropPin: () => void;
 		onUseGps: (lat: number, lng: number) => void;
 	} = $props();
 
+	const canPostEvents = $derived(canOrganizerCreateEvents(organizer));
+	const allowedEventCategories = $derived<EventCategory[]>(
+		canPostEvents ? (organizer?.allowed_categories ?? []) : []
+	);
 	let chosenLayer = $state<MapLayer | null>(null);
-	const reportLayer = $derived<MapLayer>(chosenLayer ?? initialLayer);
+	const reportLayer = $derived<MapLayer>(canPostEvents ? (chosenLayer ?? initialLayer) : 'problems');
 	const isEvent = $derived(reportLayer === 'events');
+
+	function defaultStartLocal() {
+		const date = new Date(Date.now() + 60 * 60 * 1000);
+		date.setMinutes(0, 0, 0);
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+	}
 
 	let title = $state('');
 	let description = $state('');
@@ -60,6 +91,11 @@
 	let severity = $state<Severity>('medium');
 	let addressHint = $state('');
 	let addressTouched = $state(false);
+	let locationPrecision = $state<LocationPrecision>('exact');
+	let contactDraft = $state<string | null>(null);
+	const contactInfo = $derived(contactDraft ?? organizer?.contact_info ?? '');
+	let eventStartsLocal = $state(defaultStartLocal());
+	let eventEndsLocal = $state('');
 	let sourceText = $state('');
 	let sourceTouched = $state(false);
 	let phase = $state<'editing' | 'submitting' | 'success' | 'error'>('editing');
@@ -77,17 +113,39 @@
 	const source = $derived(parseSource(sourceText));
 	const sourceInvalid = $derived(!!sourceText.trim() && !source);
 	const videoWarning = $derived(previews.some((item) => item.video));
+	const eventStartIso = $derived.by(() => {
+		if (!isEvent || !eventStartsLocal) return null;
+		const parsed = new Date(eventStartsLocal);
+		return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+	});
+	const eventEndIso = $derived.by(() => {
+		if (!isEvent || !eventEndsLocal) return null;
+		const parsed = new Date(eventEndsLocal);
+		return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+	});
+	const eventWindowInvalid = $derived(
+		isEvent &&
+			eventStartIso !== null &&
+			eventEndIso !== null &&
+			new Date(eventEndIso).getTime() < new Date(eventStartIso).getTime()
+	);
 	const missing = $derived(
-		[!category && 'category', !hasLocation && 'location', !title.trim() && 'title', sourceInvalid && 'source'].filter(
-			(item): item is string => !!item
-		)
+		[
+			!category && 'category',
+			!hasLocation && 'location',
+			!title.trim() && 'title',
+			isEvent && !eventStartIso && 'schedule',
+			eventWindowInvalid && 'schedule',
+			sourceInvalid && 'source'
+		].filter((item): item is string => !!item)
 	);
 	// Accuracy only applies while the pin is still the GPS fix; a dropped pin has none.
 	const accuracy = $derived(gps && gps.lat === lat && gps.lng === lng ? gps.accuracy : null);
 	const problemPickable = PROBLEM_CATEGORIES.filter((item) => item !== 'sos');
-	const pickable = $derived<readonly Category[]>(isEvent ? EVENT_CATEGORIES : problemPickable);
+	const pickable = $derived<readonly Category[]>(isEvent ? allowedEventCategories : problemPickable);
 
 	function switchLayer(next: MapLayer) {
+		if (next === 'events' && !canPostEvents) return;
 		chosenLayer = next;
 		if (category && layerOfCategory(category) !== next) {
 			category = null;
@@ -178,7 +236,11 @@
 				addressHint: addressHint.trim(),
 				mediaUrls,
 				isSos: false,
-				sourceUrl: source?.url ?? null
+				sourceUrl: source?.url ?? null,
+				locationPrecision: isEvent ? locationPrecision : 'exact',
+				contactInfo: isEvent ? contactInfo.trim() || null : null,
+				eventStartsAt: isEvent ? eventStartIso : null,
+				eventEndsAt: isEvent ? eventEndIso : null
 			});
 			created = { id, lng, lat, layer: reportLayer };
 			phase = 'success';
@@ -186,6 +248,8 @@
 			errorMessage =
 				cause instanceof RateLimitError
 					? t('rate_limited_report', { min: Math.ceil(cause.retryAfterSeconds / 60) })
+					: cause instanceof Error && cause.message.includes('event_permission_required')
+						? t('event_permission_denied')
 					: cause instanceof Error && cause.message.includes('source_url_not_allowed')
 						? t('source_invalid')
 					: cause instanceof TypeError
@@ -256,16 +320,18 @@
 
 {#snippet categoryPicker()}
 	<div class="flex flex-col gap-2.5">
-		<SegmentedControl
-			label={t('layers')}
-			fullWidth
-			value={reportLayer}
-			onchange={switchLayer}
-			options={[
-				{ value: 'problems', label: t('layer_problems'), icon: TriangleAlert },
-				{ value: 'events', label: t('layer_events'), icon: Sparkles }
-			]}
-		/>
+		{#if canPostEvents}
+			<SegmentedControl
+				label={t('layers')}
+				fullWidth
+				value={reportLayer}
+				onchange={switchLayer}
+				options={[
+					{ value: 'problems', label: t('layer_problems'), icon: TriangleAlert },
+					{ value: 'events', label: t('layer_events'), icon: Sparkles }
+				]}
+			/>
+		{/if}
 		<div
 			use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'both' }}
 			role="radiogroup"
@@ -430,6 +496,24 @@
 		{/if}
 		{#snippet where()}
 			{@render locationCard()}
+			{#if isEvent}
+				<div class="flex flex-col gap-1.5">
+					<span class="text-label font-bold text-fg-secondary">{t('location_precision')}</span>
+					<SegmentedControl
+						label={t('location_precision')}
+						fullWidth
+						value={locationPrecision}
+						onchange={(value) => (locationPrecision = value)}
+						options={[
+							{ value: 'exact', label: t('loc_exact') },
+							{ value: 'approximate', label: t('loc_approximate') }
+						]}
+					/>
+					<p class="text-caption text-fg-tertiary">
+						{locationPrecision === 'approximate' ? t('loc_approximate_hint') : t('loc_exact_hint')}
+					</p>
+				</div>
+			{/if}
 			{#snippet landmark()}
 				<input
 					class="h-12 w-full rounded-md border border-line-input bg-surface-input px-3.5 text-body text-fg outline-none placeholder:text-fg-tertiary focus:border-[var(--border-focus)] focus:shadow-[0_0_0_3px_var(--accent-tint-strong)]"
@@ -455,7 +539,38 @@
 					placeholder={isEvent ? t('event_title_ph') : t('title_ph')}
 				/>
 			{/snippet}
-			{@render field(t('short_title'), false, `${title.length}/160`, tried && !title.trim() ? t('title_err') : '', titleInput)}
+			{@render field(isEvent ? t('event_name') : t('short_title'), false, `${title.length}/160`, tried && !title.trim() ? t('title_err') : '', titleInput)}
+			{#if isEvent}
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					{#snippet startInput()}
+						<span class="relative block">
+							<CalendarClock size={16} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-tertiary" />
+							<input
+								type="datetime-local"
+								class="h-12 w-full rounded-md border bg-surface-input pr-3 pl-9 text-body text-fg outline-none focus:shadow-[0_0_0_3px_var(--accent-tint-strong)] {tried && !eventStartIso
+									? 'border-line-danger'
+									: 'border-line-input focus:border-[var(--border-focus)]'}"
+								bind:value={eventStartsLocal}
+								aria-required="true"
+							/>
+						</span>
+					{/snippet}
+					{@render field(t('event_starts'), false, '', tried && !eventStartIso ? t('required') : '', startInput)}
+					{#snippet endInput()}
+						<span class="relative block">
+							<CalendarClock size={16} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-tertiary" />
+							<input
+								type="datetime-local"
+								class="h-12 w-full rounded-md border bg-surface-input pr-3 pl-9 text-body text-fg outline-none focus:shadow-[0_0_0_3px_var(--accent-tint-strong)] {eventWindowInvalid
+									? 'border-line-danger'
+									: 'border-line-input focus:border-[var(--border-focus)]'}"
+								bind:value={eventEndsLocal}
+							/>
+						</span>
+					{/snippet}
+					{@render field(t('event_ends'), true, '', eventWindowInvalid ? t('event_window_err') : '', endInput)}
+				</div>
+			{/if}
 			{#snippet descriptionInput()}
 				<textarea
 					class="min-h-24 w-full resize-y rounded-md border border-line-input bg-surface-input px-3.5 py-3 text-body text-fg outline-none placeholder:text-fg-tertiary focus:border-[var(--border-focus)] focus:shadow-[0_0_0_3px_var(--accent-tint-strong)]"
@@ -464,7 +579,22 @@
 					placeholder={isEvent ? t('event_desc_ph') : t('what_saw_ph')}
 				></textarea>
 			{/snippet}
-			{@render field(t('what_saw'), true, '', '', descriptionInput)}
+			{@render field(isEvent ? t('event_details') : t('what_saw'), true, '', '', descriptionInput)}
+			{#if isEvent}
+				{#snippet contactInput()}
+					<span class="relative block">
+						<Phone size={16} class="pointer-events-none absolute top-3.5 left-3.5 text-fg-tertiary" />
+						<textarea
+							class="min-h-20 w-full resize-y rounded-md border border-line-input bg-surface-input py-2.5 pr-3.5 pl-10 text-body text-fg outline-none placeholder:text-fg-tertiary focus:border-[var(--border-focus)] focus:shadow-[0_0_0_3px_var(--accent-tint-strong)]"
+							maxlength="500"
+							placeholder={t('event_contact_ph')}
+							value={contactInfo}
+							oninput={(event) => (contactDraft = event.currentTarget.value)}
+						></textarea>
+					</span>
+				{/snippet}
+				{@render field(t('event_contact'), true, `${contactInfo.length}/500`, '', contactInput)}
+			{/if}
 		{/snippet}
 		{@render group(isEvent ? '3' : '4', t('q4'), '', 'muted', details)}
 		{#snippet media()}

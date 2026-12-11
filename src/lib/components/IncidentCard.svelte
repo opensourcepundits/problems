@@ -1,6 +1,8 @@
 <script lang="ts">
 	import {
 		Ban,
+		CalendarClock,
+		CalendarRange,
 		Check,
 		ChevronLeft,
 		ChevronRight,
@@ -8,6 +10,7 @@
 		Download,
 		MapPin,
 		Maximize2,
+		Phone,
 		SendHorizontal,
 		Sparkles,
 		ThumbsDown,
@@ -20,7 +23,7 @@
 	import { addComment, fetchComments, fetchMyVote, vote } from '$lib/api';
 	import { absoluteTime, t, timeAgo } from '$lib/i18n/index.svelte';
 	import { createSupabaseBrowserClient } from '$lib/supabaseClient';
-	import { isEventCategory, type Incident, type IncidentComment, type VoteType } from '$lib/types';
+	import { eventTimePhase, isEventCategory, type Incident, type IncidentComment, type VoteType } from '$lib/types';
 	import { chrome, pushToast } from '$lib/ui.svelte';
 	import Badge from './ui/Badge.svelte';
 	import BottomSheet from './ui/BottomSheet.svelte';
@@ -35,12 +38,14 @@
 		incident,
 		snap = $bindable('peek'),
 		onClose,
-		onChanged
+		onChanged,
+		onInspectOrganizer
 	}: {
 		incident: Incident;
 		snap?: 'peek' | 'full';
 		onClose: () => void;
 		onChanged: () => void;
+		onInspectOrganizer?: (userId: string) => void;
 	} = $props();
 
 	let comments = $state<IncidentComment[]>([]);
@@ -57,6 +62,7 @@
 	const source = $derived(parseSource(incident.source_url));
 	const category = $derived(incident.is_sos ? 'sos' : incident.category);
 	const isEvent = $derived(isEventCategory(category));
+	const timePhase = $derived(isEvent ? eventTimePhase(incident) : null);
 	const debunked = $derived(incident.status === 'debunked');
 	const total = $derived(incident.confirm_count + incident.deny_count);
 	const pct = $derived(total ? Math.round((incident.confirm_count / total) * 100) : 0);
@@ -151,6 +157,20 @@
 				<div class="mb-1.5 flex flex-wrap gap-1.5">
 					{#if isEvent}
 						<Badge icon={Sparkles}>{t('layer_event_singular')}</Badge>
+						{#if timePhase}
+							<span
+								class="inline-flex h-[26px] items-center gap-1.5 rounded-sm border px-[9px] text-caption font-bold whitespace-nowrap {timePhase === 'ongoing'
+									? 'border-fg-success/40 bg-success-tint text-fg-success'
+									: timePhase === 'upcoming'
+										? 'border-accent/40 bg-accent-tint text-fg-accent'
+										: 'border-line-subtle bg-surface-raised text-fg-tertiary'}"
+							>
+								{#if timePhase === 'ongoing'}
+									<span class="live-dot h-2 w-2 rounded-full bg-fg-success"></span>
+								{/if}
+								{t(`phase_${timePhase}`)}
+							</span>
+						{/if}
 					{:else}
 						<SeverityBadge severity={incident.severity} />
 					{/if}
@@ -191,10 +211,54 @@
 		<div class="flex items-start gap-2.5">
 			<MapPin size={18} class="mt-0.5 shrink-0 text-fg-tertiary" />
 			<div class="min-w-0">
-				<p class="text-body leading-[22px] font-bold text-fg">{incident.address_hint || t('dropped_pin')}</p>
-				<p class="num text-caption text-fg-tertiary">{incident.lat.toFixed(4)}, {incident.lng.toFixed(4)}</p>
+				<div class="flex flex-wrap items-center gap-2">
+					<p class="text-body leading-[22px] font-bold text-fg">{incident.address_hint || t('dropped_pin')}</p>
+					{#if incident.location_precision === 'approximate'}
+						<Badge>{t('loc_approximate')}</Badge>
+					{/if}
+				</div>
+				<p class="num text-caption text-fg-tertiary">
+					{incident.location_precision === 'approximate' ? '~' : ''}{incident.lat.toFixed(4)}, {incident.lng.toFixed(4)}
+				</p>
 			</div>
 		</div>
+
+		{#if isEvent && incident.event_starts_at}
+			<div class="flex items-start gap-2.5">
+				<CalendarClock size={18} class="mt-0.5 shrink-0 text-fg-tertiary" />
+				<div class="min-w-0">
+					<p class="text-body-sm font-bold text-fg">
+						{absoluteTime(incident.event_starts_at)}{#if incident.event_ends_at} – {absoluteTime(incident.event_ends_at)}{/if}
+					</p>
+					{#if timePhase}
+						<p class="text-caption text-fg-tertiary">{t(`phase_${timePhase}`)}</p>
+					{/if}
+				</div>
+			</div>
+		{/if}
+
+		{#if isEvent && incident.contact_info}
+			<div class="flex items-start gap-2.5 rounded-lg border border-line-subtle bg-surface-raised p-3">
+				<Phone size={18} class="mt-0.5 shrink-0 text-fg-accent" />
+				<div class="min-w-0 flex-1">
+					<p class="text-micro font-bold tracking-caps text-fg-tertiary uppercase">{t('event_contact')}</p>
+					<p class="mt-0.5 text-body-sm whitespace-pre-wrap break-words text-fg">{incident.contact_info}</p>
+				</div>
+			</div>
+		{/if}
+
+		{#if isEvent && incident.user_id && onInspectOrganizer}
+			<button
+				type="button"
+				class="press flex items-center gap-2.5 rounded-lg border border-line-subtle bg-surface-raised px-3 py-2.5 text-left text-label font-bold text-fg-accent hover:bg-surface-raised-hover"
+				onclick={() => onInspectOrganizer(incident.user_id!)}
+			>
+				<CalendarRange size={17} class="shrink-0" />
+				<span class="min-w-0 flex-1 truncate">
+					{t('view_organizer_events', { name: incident.author_name || t('organizer') })}
+				</span>
+			</button>
+		{/if}
 
 		<p class="text-body whitespace-pre-wrap text-fg-secondary">{incident.description || t('no_description')}</p>
 

@@ -2,12 +2,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '$lib/database.types';
 import {
 	isCategory,
+	isEventCategory,
 	isSeverity,
 	isStatus,
 	type Category,
+	type EventCategory,
 	type GridFeatureCollection,
 	type Incident,
 	type IncidentComment,
+	type LocationPrecision,
+	type OrganizerProfile,
+	type PublicOrganizer,
 	type Severity,
 	type SiteAlert,
 	type TileBounds,
@@ -43,7 +48,11 @@ function asIncident(row: Database['public']['Functions']['get_incidents']['Retur
 		deny_count: Number(row.deny_count),
 		comment_count: Number(row.comment_count),
 		author_name: row.author_name,
-		source_url: row.source_url ?? null
+		source_url: row.source_url ?? null,
+		location_precision: row.location_precision === 'approximate' ? 'approximate' : 'exact',
+		contact_info: row.contact_info ?? null,
+		event_starts_at: row.event_starts_at ?? null,
+		event_ends_at: row.event_ends_at ?? null
 	};
 }
 
@@ -113,6 +122,64 @@ export async function fetchGrid(
 	return collection;
 }
 
+export async function fetchMyOrganizerProfile(
+	supabase: Client,
+	userId: string
+): Promise<OrganizerProfile | null> {
+	const { data, error } = await supabase
+		.from('organizer_accounts')
+		.select('user_id, email, display_name, organization, contact_info, allowed_categories, can_create_events, revoked_at')
+		.eq('user_id', userId)
+		.maybeSingle();
+	if (error) {
+		if (error.code === 'PGRST205' || error.code === '42P01') return null;
+		return null;
+	}
+	if (!data) return null;
+	return {
+		user_id: data.user_id,
+		email: data.email,
+		display_name: data.display_name,
+		organization: data.organization,
+		contact_info: data.contact_info,
+		allowed_categories: (data.allowed_categories ?? []).filter((item): item is EventCategory => isEventCategory(item)),
+		can_create_events: Boolean(data.can_create_events),
+		revoked_at: data.revoked_at
+	};
+}
+
+export async function fetchEventOrganizers(supabase: Client): Promise<PublicOrganizer[]> {
+	const { data, error } = await supabase.rpc('get_event_organizers');
+	if (error) {
+		if (error.code === 'PGRST202' || error.code === '42883') return [];
+		throw new Error(message(error, 'Could not load organizers.'));
+	}
+	return (data ?? []).map((row) => ({
+		user_id: row.user_id,
+		display_name: row.display_name,
+		organization: row.organization,
+		is_active: Boolean(row.is_active),
+		past_count: Number(row.past_count ?? 0),
+		ongoing_count: Number(row.ongoing_count ?? 0),
+		upcoming_count: Number(row.upcoming_count ?? 0),
+		total_count: Number(row.total_count ?? 0)
+	}));
+}
+
+export async function fetchOrganizerEvents(
+	supabase: Client,
+	userId: string | null
+): Promise<Incident[]> {
+	const { data, error } = await supabase.rpc('get_organizer_events', {
+		p_user_id: userId
+	});
+	if (error) {
+		if (error.code === 'PGRST202' || error.code === '42883') return [];
+		throw new Error(message(error, 'Could not load organizer events.'));
+	}
+	return (data ?? []).map(asIncident);
+}
+
 export async function createIncident(
 	supabase: Client,
 	input: {
@@ -126,6 +193,10 @@ export async function createIncident(
 		mediaUrls: string[];
 		isSos: boolean;
 		sourceUrl?: string | null;
+		locationPrecision?: LocationPrecision;
+		contactInfo?: string | null;
+		eventStartsAt?: string | null;
+		eventEndsAt?: string | null;
 	}
 ): Promise<string> {
 	const args = {
@@ -139,10 +210,18 @@ export async function createIncident(
 		p_media_urls: input.mediaUrls,
 		p_is_sos: input.isSos
 	};
-	// Newest signature first; older ones cover databases where source_links.sql or
-	// rate_limits.sql has not been applied yet (PostgREST answers PGRST202).
+	// Newest signature first; older ones cover databases where later SQL files
+	// have not been applied yet (PostgREST answers PGRST202).
+	const withSource = { ...args, p_client_key: voterKey(), p_source_url: input.sourceUrl || null };
 	const attempts = [
-		{ ...args, p_client_key: voterKey(), p_source_url: input.sourceUrl || null },
+		{
+			...withSource,
+			p_location_precision: input.locationPrecision ?? 'exact',
+			p_contact_info: input.contactInfo || null,
+			p_event_starts_at: input.eventStartsAt || null,
+			p_event_ends_at: input.eventEndsAt || null
+		},
+		withSource,
 		{ ...args, p_client_key: voterKey() },
 		args
 	];
