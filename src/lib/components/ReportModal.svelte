@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Camera, Check, Link, LoaderCircle, LocateFixed, MapPin, MapPinOff, RotateCcw, Send, X } from 'lucide-svelte';
+	import { Camera, Check, Link, LoaderCircle, LocateFixed, MapPin, MapPinOff, RotateCcw, Send, Sparkles, TriangleAlert, X } from 'lucide-svelte';
 	import { onDestroy, type Snippet } from 'svelte';
 	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { createIncident, currentPosition, RateLimitError, uploadEvidence } from '$lib/api';
@@ -7,13 +7,22 @@
 	import { prepareMedia } from '$lib/media';
 	import { createSupabaseBrowserClient } from '$lib/supabaseClient';
 	import { CATEGORY_META } from '$lib/tokens';
-	import { CATEGORIES, SEVERITIES, type Category, type Severity } from '$lib/types';
+	import {
+		EVENT_CATEGORIES,
+		layerOfCategory,
+		PROBLEM_CATEGORIES,
+		SEVERITIES,
+		type Category,
+		type MapLayer,
+		type Severity
+	} from '$lib/types';
 	import { chrome, pushToast } from '$lib/ui.svelte';
 	import BottomSheet from './ui/BottomSheet.svelte';
 	import Button from './ui/Button.svelte';
 	import IconButton from './ui/IconButton.svelte';
 	import MiniMap from './ui/MiniMap.svelte';
 	import Notice from './ui/Notice.svelte';
+	import SegmentedControl from './ui/SegmentedControl.svelte';
 	import SeverityMeter from './ui/SeverityMeter.svelte';
 	import SourceCard from './ui/SourceCard.svelte';
 	import { parseSource } from '$lib/sources';
@@ -24,6 +33,7 @@
 		lat,
 		lng,
 		placeName = '',
+		initialLayer = 'problems',
 		onClose,
 		onCreated,
 		onDropPin,
@@ -33,11 +43,16 @@
 		lat: number | null;
 		lng: number | null;
 		placeName?: string;
+		initialLayer?: MapLayer;
 		onClose: () => void;
-		onCreated: (id: string, lng: number, lat: number) => void;
+		onCreated: (id: string, lng: number, lat: number, layer: MapLayer) => void;
 		onDropPin: () => void;
 		onUseGps: (lat: number, lng: number) => void;
 	} = $props();
+
+	let chosenLayer = $state<MapLayer | null>(null);
+	const reportLayer = $derived<MapLayer>(chosenLayer ?? initialLayer);
+	const isEvent = $derived(reportLayer === 'events');
 
 	let title = $state('');
 	let description = $state('');
@@ -53,7 +68,7 @@
 	let locating = $state(false);
 	let locationError = $state('');
 	let gps = $state<{ lat: number; lng: number; accuracy: number } | null>(null);
-	let created = $state<{ id: string; lng: number; lat: number } | null>(null);
+	let created = $state<{ id: string; lng: number; lat: number; layer: MapLayer } | null>(null);
 	let previews = $state<{ url: string; file: File; video: boolean }[]>([]);
 	let fileInput = $state<HTMLInputElement | undefined>(undefined);
 
@@ -69,7 +84,15 @@
 	);
 	// Accuracy only applies while the pin is still the GPS fix; a dropped pin has none.
 	const accuracy = $derived(gps && gps.lat === lat && gps.lng === lng ? gps.accuracy : null);
-	const pickable = CATEGORIES.filter((item) => item !== 'sos');
+	const problemPickable = PROBLEM_CATEGORIES.filter((item) => item !== 'sos');
+	const pickable = $derived<readonly Category[]>(isEvent ? EVENT_CATEGORIES : problemPickable);
+
+	function switchLayer(next: MapLayer) {
+		chosenLayer = next;
+		if (category && layerOfCategory(category) !== next) {
+			category = null;
+		}
+	}
 
 	// A searched place fills the landmark until the person types their own.
 	$effect(() => {
@@ -149,7 +172,7 @@
 				title: title.trim(),
 				description: description.trim(),
 				category,
-				severity,
+				severity: isEvent ? 'low' : severity,
 				lng,
 				lat,
 				addressHint: addressHint.trim(),
@@ -157,7 +180,7 @@
 				isSos: false,
 				sourceUrl: source?.url ?? null
 			});
-			created = { id, lng, lat };
+			created = { id, lng, lat, layer: reportLayer };
 			phase = 'success';
 		} catch (cause) {
 			errorMessage =
@@ -175,7 +198,7 @@
 	}
 
 	function viewOnMap() {
-		if (created) onCreated(created.id, created.lng, created.lat);
+		if (created) onCreated(created.id, created.lng, created.lat, created.layer);
 		else onClose();
 	}
 </script>
@@ -185,7 +208,7 @@
 		<div class="flex-1">
 			<h2 class="text-title-lg font-heavy text-fg">{phase === 'success' ? t('report_sent') : t('report_title')}</h2>
 			{#if phase !== 'success'}
-				<p class="mt-0.5 text-label font-normal text-fg-tertiary">{t('report_sub')}</p>
+				<p class="mt-0.5 text-label font-normal text-fg-tertiary">{isEvent ? t('report_event_sub') : t('report_sub')}</p>
 			{/if}
 		</div>
 		<IconButton icon={X} label={t('close')} onclick={onClose} />
@@ -232,35 +255,50 @@
 {/snippet}
 
 {#snippet categoryPicker()}
-	<div
-		use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'both' }}
-		role="radiogroup"
-		aria-label={t('q1')}
-		class="grid grid-cols-3 gap-2"
-	>
-		{#each pickable as item (item)}
-			{@const on = item === category}
-			{@const Glyph = CATEGORY_ICON[item]}
-			<button
-				type="button"
-				role="radio"
-				aria-checked={on}
-				class="press relative flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[14px] px-1.5 py-2.5 text-label leading-[18px] font-bold {on
-					? 'border-2 border-accent bg-accent-tint text-fg'
-					: 'border border-line-subtle bg-surface-raised text-fg-secondary hover:bg-surface-raised-hover'}"
-				onclick={() => (category = item)}
-			>
-				<span class="grid h-9 w-9 place-items-center rounded-full text-[var(--color-cat-glyph)]" style="background:{CATEGORY_META[item].color}">
-					<Glyph size={20} strokeWidth={2.25} />
-				</span>
-				{t(`cat_${item}`)}
-				{#if on}
-					<span class="absolute top-1.5 right-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-accent text-fg-on-accent">
-						<Check size={12} strokeWidth={3} />
+	<div class="flex flex-col gap-2.5">
+		<SegmentedControl
+			label={t('layers')}
+			fullWidth
+			value={reportLayer}
+			onchange={switchLayer}
+			options={[
+				{ value: 'problems', label: t('layer_problems'), icon: TriangleAlert },
+				{ value: 'events', label: t('layer_events'), icon: Sparkles }
+			]}
+		/>
+		<div
+			use:rovingGroup={{ selector: '[role="radio"]', activateOnMove: true, orientation: 'both' }}
+			role="radiogroup"
+			aria-label={t('q1')}
+			class="grid gap-2 {isEvent ? 'grid-cols-2' : 'grid-cols-3'}"
+		>
+			{#each pickable as item (item)}
+				{@const on = item === category}
+				{@const Glyph = CATEGORY_ICON[item]}
+				<button
+					type="button"
+					role="radio"
+					aria-checked={on}
+					class="press relative flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[14px] px-2 py-2.5 text-center text-label leading-[18px] font-bold {on
+						? 'border-2 border-accent bg-accent-tint text-fg'
+						: 'border border-line-subtle bg-surface-raised text-fg-secondary hover:bg-surface-raised-hover'}"
+					onclick={() => (category = item)}
+				>
+					<span
+						class="grid h-9 w-9 place-items-center text-[var(--color-cat-glyph)] {isEvent ? 'rounded-[10px]' : 'rounded-full'}"
+						style="background:{CATEGORY_META[item].color}"
+					>
+						<Glyph size={20} strokeWidth={2.25} />
 					</span>
-				{/if}
-			</button>
-		{/each}
+					{t(`cat_${item}`)}
+					{#if on}
+						<span class="absolute top-1.5 right-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-accent text-fg-on-accent">
+							<Check size={12} strokeWidth={3} />
+						</span>
+					{/if}
+				</button>
+			{/each}
+		</div>
 	</div>
 {/snippet}
 
@@ -387,7 +425,9 @@
 			<Notice tone="danger" title={t('not_sent_title')}>{errorMessage || t('not_sent_body')}</Notice>
 		{/if}
 		{@render group('1', t('q1'), tried && !category ? t('choose_one') : '', 'alarm', categoryPicker)}
-		{@render group('2', t('q2'), '', 'muted', severityPicker)}
+		{#if !isEvent}
+			{@render group('2', t('q2'), '', 'muted', severityPicker)}
+		{/if}
 		{#snippet where()}
 			{@render locationCard()}
 			{#snippet landmark()}
@@ -401,7 +441,7 @@
 			{/snippet}
 			{@render field(t('landmark'), true, '', '', landmark)}
 		{/snippet}
-		{@render group('3', t('q3'), tried && !hasLocation ? t('required') : '', 'alarm', where)}
+		{@render group(isEvent ? '2' : '3', t('q3'), tried && !hasLocation ? t('required') : '', 'alarm', where)}
 		{#snippet details()}
 			{#snippet titleInput()}
 				<input
@@ -412,7 +452,7 @@
 					maxlength="160"
 					aria-required="true"
 					aria-invalid={tried && !title.trim() ? true : undefined}
-					placeholder={t('title_ph')}
+					placeholder={isEvent ? t('event_title_ph') : t('title_ph')}
 				/>
 			{/snippet}
 			{@render field(t('short_title'), false, `${title.length}/160`, tried && !title.trim() ? t('title_err') : '', titleInput)}
@@ -421,12 +461,12 @@
 					class="min-h-24 w-full resize-y rounded-md border border-line-input bg-surface-input px-3.5 py-3 text-body text-fg outline-none placeholder:text-fg-tertiary focus:border-[var(--border-focus)] focus:shadow-[0_0_0_3px_var(--accent-tint-strong)]"
 					bind:value={description}
 					maxlength="4000"
-					placeholder={t('what_saw_ph')}
+					placeholder={isEvent ? t('event_desc_ph') : t('what_saw_ph')}
 				></textarea>
 			{/snippet}
 			{@render field(t('what_saw'), true, '', '', descriptionInput)}
 		{/snippet}
-		{@render group('4', t('q4'), '', 'muted', details)}
+		{@render group(isEvent ? '3' : '4', t('q4'), '', 'muted', details)}
 		{#snippet media()}
 			{@render mediaStrip()}
 			<Notice tone="privacy">{t('privacy')}</Notice>
@@ -463,7 +503,7 @@
 				{@render field(t('source_label'), true, '', sourceInvalid && (sourceTouched || tried) ? t('source_invalid') : '', sourceInput)}
 			{/if}
 		{/snippet}
-		{@render group('5', t('q5'), `${previews.length}/${MAX_MEDIA}`, 'muted', media)}
+		{@render group(isEvent ? '4' : '5', t('q5'), `${previews.length}/${MAX_MEDIA}`, 'muted', media)}
 	</div>
 {/snippet}
 

@@ -8,8 +8,12 @@ import {
 	CircleDot,
 	Construction,
 	Flame,
+	HandHeart,
 	HeartPulse,
+	Music,
+	PartyPopper,
 	Siren,
+	Sparkles,
 	Store,
 	Waves,
 	ZapOff
@@ -28,7 +32,11 @@ export const CATEGORY_ICON: Record<Category, IconComponent> = {
 	structural_collapse: Building2,
 	power_outage: ZapOff,
 	sos: Siren,
-	other: CircleDot
+	other: CircleDot,
+	concert: Music,
+	opening: PartyPopper,
+	seasonal_specials: Sparkles,
+	volunteering_opportunity: HandHeart
 };
 
 export const STATUS_ICON: Record<Status, IconComponent> = {

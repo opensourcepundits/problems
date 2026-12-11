@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { ExternalLink, Eye, EyeOff, Lock, LogOut } from 'lucide-svelte';
+	import { ExternalLink, Eye, EyeOff, Lock, LogOut, Sparkles } from 'lucide-svelte';
 	import { rovingGroup } from '$lib/actions/a11y';
 	import AlertTag from '$lib/components/ui/AlertTag.svelte';
 	import AppHeader from '$lib/components/ui/AppHeader.svelte';
@@ -17,6 +17,7 @@
 	import {
 		CATEGORY_LABEL,
 		isCategory,
+		isEventCategory,
 		isSeverity,
 		isStatus,
 		SEVERITIES,
@@ -265,7 +266,11 @@
 									{incident.address_hint ? `${incident.address_hint} · ` : ''}{when(incident.created_at)}
 								</p>
 								<div class="flex flex-wrap gap-1.5">
-									{#if isSeverity(incident.severity)}<SeverityBadge severity={incident.severity} />{/if}
+									{#if isEventCategory(categoryOf(incident))}
+										<Badge icon={Sparkles}>Event</Badge>
+									{:else if isSeverity(incident.severity)}
+										<SeverityBadge severity={incident.severity} />
+									{/if}
 									{#if isStatus(incident.status)}<StatusBadge status={incident.status} />{/if}
 									{#if incident.hidden}<Badge icon={EyeOff}>Hidden</Badge>{/if}
 									{@render sourceChip(incident.source_url)}
@@ -304,7 +309,13 @@
 									<td class="px-1.5 py-2.5 align-middle">
 										<span class="flex items-center gap-2 text-label font-normal"><CategoryTile {category} size={26} />{CATEGORY_LABEL[category]}</span>
 									</td>
-									<td class="px-1.5 py-2.5 align-middle">{#if isSeverity(incident.severity)}<SeverityBadge severity={incident.severity} />{/if}</td>
+									<td class="px-1.5 py-2.5 align-middle">
+										{#if isEventCategory(category)}
+											<Badge icon={Sparkles}>Event</Badge>
+										{:else if isSeverity(incident.severity)}
+											<SeverityBadge severity={incident.severity} />
+										{/if}
+									</td>
 									<td class="px-1.5 py-2.5 align-middle">{#if isStatus(incident.status)}<StatusBadge status={incident.status} />{/if}</td>
 									<td class="num px-1.5 py-2.5 align-middle text-label font-normal text-fg-secondary">+{incident.confirm_count} −{incident.deny_count}</td>
 									<td class="px-1.5 py-2.5 align-middle text-label font-normal text-fg-secondary" title={new Date(incident.created_at).toLocaleString('en-GB')}>{when(incident.created_at)}</td>

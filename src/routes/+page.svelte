@@ -6,6 +6,7 @@
 		Crosshair,
 		Globe,
 		Grid3x3,
+		Layers,
 		MapPin,
 		Minus,
 		Plus,
@@ -25,6 +26,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import LiveStatus from '$lib/components/ui/LiveStatus.svelte';
+	import MapLayersControl from '$lib/components/ui/MapLayersControl.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import SettingsPanel from '$lib/components/ui/SettingsPanel.svelte';
@@ -36,11 +38,16 @@
 	import { createSupabaseBrowserClient, supabaseConfigProblem } from '$lib/supabaseClient';
 	import { CATEGORY_META, mapPalette } from '$lib/tokens';
 	import {
-		CATEGORIES,
+		EVENT_CATEGORIES,
 		HOME_VIEWPORT,
+		isEventCategory,
+		layerOfCategory,
+		PROBLEM_CATEGORIES,
 		TIME_WINDOWS,
 		type Category,
 		type Incident,
+		type LayerVisibility,
+		type MapLayer,
 		type SiteAlert,
 		type TileBounds,
 		type Viewport
@@ -54,6 +61,7 @@
 
 	let mode = $state<'pins' | 'grid'>('pins');
 	let hours = $state(24);
+	let layers = $state<LayerVisibility>({ problems: true, events: true });
 	let categories = $state<Category[]>([]);
 	let cellKm = $state(5);
 	let viewport = $state<Viewport>({ center: HOME_VIEWPORT.center, zoom: HOME_VIEWPORT.zoom });
@@ -85,16 +93,36 @@
 	let seenCommand = 0;
 	const configProblem = supabaseConfigProblem();
 
-	// Categories are filtered on the client so every chip can show its count.
+	// Layers and categories are filtered on the client so every layer tile and chip can show its count.
+	const layerCounts = $derived.by(() => {
+		let problems = 0;
+		let events = 0;
+		for (const incident of loaded) {
+			const category = incident.is_sos ? 'sos' : incident.category;
+			if (layerOfCategory(category) === 'events') events += 1;
+			else problems += 1;
+		}
+		return { problems, events };
+	});
+	const layerFiltered = $derived(
+		loaded.filter((incident) => {
+			const category = incident.is_sos ? 'sos' : incident.category;
+			return layers[layerOfCategory(category)];
+		})
+	);
 	const incidents = $derived(
-		categories.length ? loaded.filter((incident) => categories.includes(incident.category)) : loaded
+		categories.length
+			? layerFiltered.filter((incident) => categories.includes(incident.is_sos ? 'sos' : incident.category))
+			: layerFiltered
 	);
 	const counts = $derived(
-		loaded.reduce<Partial<Record<Category, number>>>((acc, incident) => {
-			acc[incident.category] = (acc[incident.category] ?? 0) + 1;
+		layerFiltered.reduce<Partial<Record<Category, number>>>((acc, incident) => {
+			const category = incident.is_sos ? 'sos' : incident.category;
+			acc[category] = (acc[category] ?? 0) + 1;
 			return acc;
 		}, {})
 	);
+	const allLayersOff = $derived(!layers.problems && !layers.events);
 	const selected = $derived(loaded.find((incident) => incident.id === selectedId) ?? null);
 	const windowLabel = $derived(t(`s${hours}`));
 	const statusState = $derived(
@@ -105,7 +133,9 @@
 		return updatedAt ? timeAgo(updatedAt.toISOString(), now) : t('just_now');
 	});
 	const localeShort = $derived(LOCALES.find((locale) => locale.code === i18n.locale)?.short ?? 'EN');
-	const showEmpty = $derived(everLoaded && !loading && !error && !offline && incidents.length === 0 && mode === 'pins');
+	const showEmpty = $derived(
+		mode === 'pins' && (allLayersOff || (everLoaded && !loading && !error && !offline && incidents.length === 0))
+	);
 	const showSkeleton = $derived(loading && !everLoaded);
 	const heatPalette = $derived(mapPalette(chrome.theme));
 
@@ -161,11 +191,13 @@
 		focusBounds = null;
 	}
 
-	function onCreated(id: string, lng: number, lat: number) {
+	function onCreated(id: string, lng: number, lat: number, layer: MapLayer) {
 		reportOpen = false;
 		pickingPin = false;
 		draftPin = null;
 		mode = 'pins';
+		if (!layers[layer]) layers = { ...layers, [layer]: true };
+		categories = [];
 		bounds = null;
 		focusBounds = null;
 		viewport = { center: [lng, lat], zoom: 15 };
@@ -209,6 +241,21 @@
 			: [...categories, item];
 	}
 
+	function toggleLayer(layer: MapLayer) {
+		const next = !layers[layer];
+		layers = { ...layers, [layer]: next };
+		if (!next) {
+			categories = categories.filter((item) => layerOfCategory(item) !== layer);
+			if (selected && layerOfCategory(selected.is_sos ? 'sos' : selected.category) === layer) {
+				selectedId = null;
+			}
+		}
+	}
+
+	function showAllLayers() {
+		layers = { problems: true, events: true };
+	}
+
 	$effect(() => {
 		chrome.sheetOpen = !!selected || reportOpen || pickingPin;
 	});
@@ -224,6 +271,7 @@
 		if (!browser || mapCommand.nonce === 0 || mapCommand.nonce === seenCommand) return;
 		seenCommand = mapCommand.nonce;
 		mode = 'pins';
+		layers = { problems: true, events: true };
 		categories = [];
 		bounds = null;
 		focusBounds = null;
@@ -319,9 +367,19 @@
 			</button>
 		{/snippet}
 		{@render chip(categories.length === 0, t('all'), () => (categories = []))}
-		{#each CATEGORIES as item (item)}
-			{@render chip(categories.includes(item), t(`cat_${item}`), () => toggleCategory(item), item)}
-		{/each}
+		{#if layers.problems}
+			{#each PROBLEM_CATEGORIES as item (item)}
+				{@render chip(categories.includes(item), t(`cat_${item}`), () => toggleCategory(item), item)}
+			{/each}
+		{/if}
+		{#if layers.problems && layers.events}
+			<span aria-hidden="true" class="mx-0.5 my-2.5 w-px shrink-0 bg-line-strong"></span>
+		{/if}
+		{#if layers.events}
+			{#each EVENT_CATEGORIES as item (item)}
+				{@render chip(categories.includes(item), t(`cat_${item}`), () => toggleCategory(item), item)}
+			{/each}
+		{/if}
 		<span aria-hidden="true" class="w-0.5 shrink-0"></span>
 	</div>
 {/snippet}
@@ -418,6 +476,17 @@
 						<span class="shimmer block h-3 w-[45%] rounded-sm bg-surface-raised"></span>
 					</div>
 				</div>
+			{:else if allLayersOff}
+				<div class="flex items-center gap-3">
+					<span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-surface-raised text-fg-accent">
+						<Layers size={22} />
+					</span>
+					<div class="min-w-0 flex-1">
+						<p class="font-bold">{t('all_layers_off_title')}</p>
+						<p class="text-label font-normal text-fg-tertiary">{t('all_layers_off_body')}</p>
+					</div>
+					<Button size="sm" variant="secondary" onclick={showAllLayers}>{t('show_all_layers')}</Button>
+				</div>
 			{:else}
 				<div class="flex items-center gap-3">
 					<span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-surface-raised text-fg-success">
@@ -432,6 +501,17 @@
 					{/if}
 				</div>
 			{/if}
+		</div>
+	{/if}
+
+	<!-- Desktop Google Maps-style Layers control floats bottom-left above attribution (and above heat legend in grid mode). -->
+	{#if !pickingPin && !reportOpen}
+		<div
+			class="absolute left-3 z-20 hidden transition-[bottom] duration-200 lg:block {mode === 'grid'
+				? 'bottom-[118px]'
+				: 'bottom-11'}"
+		>
+			<MapLayersControl {layers} counts={layerCounts} placement="bottom-left" onToggle={toggleLayer} />
 		</div>
 	{/if}
 
@@ -520,15 +600,26 @@
 			</div>
 			<ThemeToggle />
 		</div>
-		<div class="border-t border-line-subtle {bounds && mode === 'pins' ? '' : 'pb-0.5'}">{@render chips()}</div>
+		{#if !allLayersOff}
+			<div class="border-t border-line-subtle {bounds && mode === 'pins' ? '' : 'pb-0.5'}">{@render chips()}</div>
+		{/if}
 		{@render zoneRow()}
 		{#if configProblem || offline || error}
 			<div class="px-1.5 pb-1.5">{@render banner()}</div>
 		{/if}
 	</div>
-		{#if alert?.active}
-			<div class="mt-2 flex justify-end">
-				<AlertTag message={alert.message} severity={alert.severity} />
+		{#if alert?.active || (!reportOpen && !selected)}
+			<div class="pointer-events-none mt-2 flex flex-col items-end gap-2">
+				{#if alert?.active}
+					<div class="pointer-events-auto">
+						<AlertTag message={alert.message} severity={alert.severity} />
+					</div>
+				{/if}
+				{#if !reportOpen && !selected}
+					<div class="pointer-events-auto">
+						<MapLayersControl {layers} counts={layerCounts} placement="top-right" onToggle={toggleLayer} />
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -579,14 +670,18 @@
 		{#if configProblem || offline || error}
 			<div class="px-3 pt-2">{@render banner()}</div>
 		{/if}
-		<div class="flex items-center gap-2 py-2 {alert?.active ? 'pr-4 pl-1' : 'px-1'}">
-			<div class="glass min-w-0 overflow-hidden rounded-[14px] px-0.5 {alert?.active ? 'shrink' : 'max-w-[calc(100%-80px)]'}">
-				{@render chips()}
+		{#if !allLayersOff || alert?.active}
+			<div class="pointer-events-none flex items-center gap-2 py-2 {alert?.active ? 'pr-4 pl-1' : 'px-1'}">
+				{#if !allLayersOff}
+					<div class="glass pointer-events-auto min-w-0 overflow-hidden rounded-[14px] px-0.5 {alert?.active ? 'shrink' : 'max-w-[calc(100%-80px)]'}">
+						{@render chips()}
+					</div>
+				{/if}
+				{#if alert?.active}
+					<AlertTag message={alert.message} severity={alert.severity} class="pointer-events-auto ml-auto shrink-0" />
+				{/if}
 			</div>
-			{#if alert?.active}
-				<AlertTag message={alert.message} severity={alert.severity} class="ml-auto shrink-0" />
-			{/if}
-		</div>
+		{/if}
 		{#if bounds && mode === 'pins'}
 			<div class="glass ml-3 w-fit rounded-[14px] pt-1.5">{@render zoneRow()}</div>
 		{/if}
@@ -638,6 +733,7 @@
 		lat={draftPin?.lat ?? null}
 		lng={draftPin?.lng ?? null}
 		{placeName}
+		initialLayer={!layers.problems && layers.events ? 'events' : 'problems'}
 		onClose={() => {
 			reportOpen = false;
 			pickingPin = false;
@@ -698,7 +794,7 @@
 									<span class="min-w-0 flex-1">
 										<span class="block truncate text-body-sm font-bold">{item.title}</span>
 										<span class="block truncate text-caption text-fg-tertiary">
-											{t(`cat_${category}`)} · {t(`sev_${item.severity}`)} · {timeAgo(item.created_at, now)}
+											{t(`cat_${category}`)} · {isEventCategory(category) ? t('layer_event_singular') : t(`sev_${item.severity}`)} · {timeAgo(item.created_at, now)}
 										</span>
 									</span>
 								</button>

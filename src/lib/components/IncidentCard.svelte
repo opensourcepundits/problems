@@ -9,6 +9,7 @@
 		MapPin,
 		Maximize2,
 		SendHorizontal,
+		Sparkles,
 		ThumbsDown,
 		ThumbsUp,
 		User,
@@ -19,8 +20,9 @@
 	import { addComment, fetchComments, fetchMyVote, vote } from '$lib/api';
 	import { absoluteTime, t, timeAgo } from '$lib/i18n/index.svelte';
 	import { createSupabaseBrowserClient } from '$lib/supabaseClient';
-	import type { Incident, IncidentComment, VoteType } from '$lib/types';
+	import { isEventCategory, type Incident, type IncidentComment, type VoteType } from '$lib/types';
 	import { chrome, pushToast } from '$lib/ui.svelte';
+	import Badge from './ui/Badge.svelte';
 	import BottomSheet from './ui/BottomSheet.svelte';
 	import CategoryTile from './ui/CategoryTile.svelte';
 	import IconButton from './ui/IconButton.svelte';
@@ -54,6 +56,7 @@
 	const media = $derived(incident.media_urls);
 	const source = $derived(parseSource(incident.source_url));
 	const category = $derived(incident.is_sos ? 'sos' : incident.category);
+	const isEvent = $derived(isEventCategory(category));
 	const debunked = $derived(incident.status === 'debunked');
 	const total = $derived(incident.confirm_count + incident.deny_count);
 	const pct = $derived(total ? Math.round((incident.confirm_count / total) * 100) : 0);
@@ -146,7 +149,11 @@
 			<CategoryTile {category} size={44} />
 			<div class="min-w-0 flex-1">
 				<div class="mb-1.5 flex flex-wrap gap-1.5">
-					<SeverityBadge severity={incident.severity} />
+					{#if isEvent}
+						<Badge icon={Sparkles}>{t('layer_event_singular')}</Badge>
+					{:else}
+						<SeverityBadge severity={incident.severity} />
+					{/if}
 					<StatusBadge status={incident.status} />
 				</div>
 				<h2

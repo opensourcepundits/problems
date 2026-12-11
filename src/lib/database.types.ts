@@ -252,7 +252,11 @@ export type Database = {
 				| 'structural_collapse'
 				| 'power_outage'
 				| 'sos'
-				| 'other';
+				| 'other'
+				| 'concert'
+				| 'opening'
+				| 'seasonal_specials'
+				| 'volunteering_opportunity';
 			incident_severity: 'low' | 'medium' | 'high' | 'critical';
 			incident_status: 'unverified' | 'verified' | 'resolved' | 'debunked';
 			vote_type: 'confirm' | 'deny';

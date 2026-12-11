@@ -20,7 +20,8 @@ create extension if not exists "uuid-ossp";
 
 do $$ begin
   create type public.incident_category as enum (
-    'fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other'
+    'fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other',
+    'concert', 'opening', 'seasonal_specials', 'volunteering_opportunity'
   );
 exception when duplicate_object then null;
 end $$;
@@ -513,7 +514,7 @@ begin
   if p_lat is null or p_lng is null or p_lat < -90 or p_lat > 90 or p_lng < -180 or p_lng > 180 then
     raise exception 'invalid coordinates' using errcode = '22023';
   end if;
-  if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other') then
+  if p_category not in ('fire', 'looting', 'casualty', 'accident', 'roadblock', 'flood', 'structural_collapse', 'power_outage', 'sos', 'other', 'concert', 'opening', 'seasonal_specials', 'volunteering_opportunity') then
     raise exception 'invalid category' using errcode = '22023';
   end if;
   if p_severity not in ('low', 'medium', 'high', 'critical') then
