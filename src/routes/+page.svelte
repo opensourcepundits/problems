@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import {
+		CalendarDays,
 		CalendarRange,
 		Check,
 		ChevronDown,
@@ -28,6 +29,7 @@
 	import AlertTag from '$lib/components/ui/AlertTag.svelte';
 	import BrandMark from '$lib/components/ui/BrandMark.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
+	import DateRangePicker from '$lib/components/ui/DateRangePicker.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import LiveStatus from '$lib/components/ui/LiveStatus.svelte';
 	import MapLayersControl from '$lib/components/ui/MapLayersControl.svelte';
@@ -38,7 +40,7 @@
 	import { CATEGORY_ICON } from '$lib/components/ui/icons';
 	import { dialogTrap, rovingGroup } from '$lib/actions/a11y';
 	import { fetchIncidents, fetchSiteAlert } from '$lib/api';
-	import { i18n, LOCALES, clockTime, t, timeAgo } from '$lib/i18n/index.svelte';
+	import { i18n, LOCALES, clockTime, formatDateRange, t, timeAgo } from '$lib/i18n/index.svelte';
 	import { createSupabaseBrowserClient, supabaseConfigProblem } from '$lib/supabaseClient';
 	import { CATEGORY_META, mapPalette } from '$lib/tokens';
 	import {
@@ -50,6 +52,7 @@
 		PROBLEM_CATEGORIES,
 		TIME_WINDOWS,
 		type Category,
+		type DateRange,
 		type Incident,
 		type LayerVisibility,
 		type MapLayer,
@@ -66,6 +69,9 @@
 
 	let mode = $state<'pins' | 'grid'>('pins');
 	let hours = $state(24);
+	let customRange = $state<DateRange | null>(null);
+	let datePickerOpen = $state(false);
+	let loadSeq = 0;
 	let layers = $state<LayerVisibility>({ problems: true, events: true });
 	let categories = $state<Category[]>([]);
 	let cellKm = $state(5);
@@ -137,9 +143,10 @@
 		loaded.find((incident) => incident.id === selectedId) ??
 			(inspectedEvent?.id === selectedId ? inspectedEvent : null)
 	);
-	const windowLabel = $derived(t(`s${hours}`));
+	const customRangeLabel = $derived(customRange ? formatDateRange(customRange.fromDate, customRange.toDate) : '');
+	const windowLabel = $derived(customRange ? customRangeLabel : t(`s${hours}`));
 	const statusState = $derived(
-		loading ? 'updating' : offline ? 'offline' : error ? 'error' : ('live' as const)
+		loading ? 'updating' : offline ? 'offline' : error ? 'error' : customRange ? ('range' as const) : ('live' as const)
 	);
 	const updatedLabel = $derived.by(() => {
 		void now;
@@ -159,20 +166,47 @@
 			loaded = [];
 			return;
 		}
+		const seq = ++loadSeq;
 		loading = true;
 		error = '';
 		try {
-			loaded = await fetchIncidents(supabase, hours, [], mode === 'pins' ? bounds : null);
+			const range = customRange ? { from: customRange.from, to: customRange.to } : null;
+			const rows = await fetchIncidents(supabase, hours, [], mode === 'pins' ? bounds : null, range);
+			if (seq !== loadSeq) return;
+			loaded = rows;
 			offline = false;
 			everLoaded = true;
 			updatedAt = new Date();
-			if (selectedId && !loaded.some((incident) => incident.id === selectedId)) selectedId = null;
+			if (selectedId && !loaded.some((incident) => incident.id === selectedId)) {
+				selectedId = null;
+				if (customRange) inspectedEvent = null;
+			}
 		} catch (cause) {
+			if (seq !== loadSeq) return;
 			if (cause instanceof TypeError || !navigator.onLine) offline = true;
 			else error = cause instanceof Error ? cause.message : t('load_err_title');
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
+	}
+
+	function selectHours(nextHours: number) {
+		hours = nextHours;
+		customRange = null;
+		datePickerOpen = false;
+		timeMenuOpen = false;
+	}
+
+	function applyDateRange(next: DateRange) {
+		customRange = next;
+		datePickerOpen = false;
+		timeMenuOpen = false;
+		inspectedEvent = null;
+	}
+
+	function clearDateRange() {
+		customRange = null;
+		datePickerOpen = false;
 	}
 
 	function openReport(preferredLayer?: MapLayer) {
@@ -231,6 +265,7 @@
 		reportOpen = false;
 		pickingPin = false;
 		draftPin = null;
+		customRange = null;
 		mode = 'pins';
 		if (!layers[layer]) layers = { ...layers, [layer]: true };
 		categories = [];
@@ -293,11 +328,12 @@
 	}
 
 	$effect(() => {
-		chrome.sheetOpen = !!selected || reportOpen || pickingPin;
+		chrome.sheetOpen = !!selected || reportOpen || pickingPin || (datePickerOpen && !chrome.desktop);
 	});
 
 	$effect(() => {
 		void hours;
+		void customRange;
 		void bounds;
 		void mode;
 		if (browser) void load();
@@ -307,6 +343,7 @@
 		if (!browser || mapCommand.nonce === 0 || mapCommand.nonce === seenCommand) return;
 		seenCommand = mapCommand.nonce;
 		mode = 'pins';
+		customRange = null;
 		layers = { problems: true, events: true };
 		categories = [];
 		bounds = null;
@@ -430,6 +467,22 @@
 	{/if}
 {/snippet}
 
+{#snippet rangeRow()}
+	{#if customRange}
+		<div class="mx-1.5 mb-1.5 flex h-10 items-center gap-2 rounded-[10px] bg-accent-tint pr-1 pl-3 text-label font-normal text-fg">
+			<button
+				type="button"
+				class="flex min-w-0 flex-1 items-center gap-2 text-left"
+				onclick={() => (datePickerOpen = true)}
+			>
+				<CalendarDays size={16} class="shrink-0 text-fg-accent" />
+				<span class="num min-w-0 flex-1 truncate font-semibold">{t('showing_period', { range: customRangeLabel })}</span>
+			</button>
+			<Button variant="ghost" size="sm" icon={X} class="!text-fg-accent" onclick={clearDateRange}>{t('clear')}</Button>
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet banner()}
 	{#if configProblem}
 		<Notice tone="warning">{configProblem}</Notice>
@@ -534,8 +587,10 @@
 						<p class="font-bold">{t('no_reports_title')}</p>
 						<p class="text-label font-normal text-fg-tertiary">{t('no_reports_body')}</p>
 					</div>
-					{#if hours < 168}
-						<Button size="sm" variant="secondary" onclick={() => (hours = 168)}>{t('show_7d')}</Button>
+					{#if customRange}
+						<Button size="sm" variant="secondary" onclick={clearDateRange}>{t('back_to_live')}</Button>
+					{:else if hours < 168}
+						<Button size="sm" variant="secondary" onclick={() => selectHours(168)}>{t('show_7d')}</Button>
 					{/if}
 				</div>
 			{/if}
@@ -546,7 +601,9 @@
 	{#if !pickingPin && !reportOpen && !sidebarOpen}
 		<button
 			type="button"
-			class="glass press absolute top-[64px] left-3 z-20 hidden h-10 items-center gap-2 rounded-md border-line-strong px-3 text-label font-bold text-fg hover:bg-surface-raised lg:inline-flex"
+			class="glass press absolute left-3 z-20 hidden h-10 items-center gap-2 rounded-md border-line-strong px-3 text-label font-bold text-fg transition-[top] duration-200 hover:bg-surface-raised lg:inline-flex {customRange || (bounds && mode === 'pins')
+				? 'top-[122px]'
+				: 'top-[64px]'}"
 			onclick={() => openOrganizerSidebar(null)}
 		>
 			<PanelLeftOpen size={17} class="text-fg-accent" />
@@ -609,13 +666,16 @@
 				<Button
 					variant="secondary"
 					iconRight={ChevronDown}
-					ariaLabel="{t('time_window')}: {windowLabel}"
+					ariaLabel="{t('time_window')}: {t(`s${hours}`)}"
 					ariaHaspopup="menu"
 					ariaExpanded={timeMenuOpen}
-					class="!gap-0.5 !pr-2 !pl-2.5"
-					onclick={() => (timeMenuOpen = !timeMenuOpen)}
+					class="!gap-0.5 !pr-2 !pl-2.5 {customRange ? 'opacity-65' : ''}"
+					onclick={() => {
+						datePickerOpen = false;
+						timeMenuOpen = !timeMenuOpen;
+					}}
 				>
-					<span class="num">{windowLabel}</span>
+					<span class="num">{t(`s${hours}`)}</span>
 				</Button>
 				{#if timeMenuOpen}
 					<button type="button" tabindex="-1" aria-label={t('close')} class="fixed inset-0 z-[1] cursor-default" onclick={() => (timeMenuOpen = false)}></button>
@@ -628,31 +688,51 @@
 					>
 						<p class="px-2.5 pt-2 pb-1 text-micro font-bold tracking-caps text-fg-tertiary uppercase">{t('show_reports_from')}</p>
 						{#each TIME_WINDOWS as window (window.hours)}
+							{@const activeWindow = !customRange && window.hours === hours}
 							<button
 								type="button"
 								role="menuitemradio"
-								aria-checked={window.hours === hours}
-								class="flex h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[15px] text-fg {window.hours === hours
+								aria-checked={activeWindow}
+								class="flex h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[15px] text-fg {activeWindow
 									? 'bg-accent-tint'
 									: 'hover:bg-surface-raised'}"
-								onclick={() => {
-									hours = window.hours;
-									timeMenuOpen = false;
-								}}
+								onclick={() => selectHours(window.hours)}
 							>
 								<span class="num w-11 text-left font-bold">{t(`s${window.hours}`)}</span>
 								<span class="flex-1 text-left text-fg-secondary">{t(`w${window.hours}`)}</span>
-								{#if window.hours === hours}<Check size={18} class="text-fg-accent" />{/if}
+								{#if activeWindow}<Check size={18} class="text-fg-accent" />{/if}
 							</button>
 						{/each}
 					</div>
 				{/if}
 			</div>
+			<button
+				type="button"
+				aria-label={customRange ? `${t('date_range')}: ${customRangeLabel}` : t('date_range')}
+				aria-haspopup="dialog"
+				aria-expanded={datePickerOpen}
+				aria-pressed={!!customRange}
+				title={customRange ? `${t('date_range')}: ${customRangeLabel}` : t('date_range')}
+				class="press relative grid h-11 w-11 shrink-0 place-items-center rounded-md border transition-colors {customRange || datePickerOpen
+					? 'border-accent bg-[var(--accent-tint-strong)] text-fg-accent'
+					: 'border-line-strong bg-surface-raised text-fg hover:bg-surface-raised-hover'}"
+				onclick={() => {
+					timeMenuOpen = false;
+					settingsOpen = false;
+					datePickerOpen = !datePickerOpen;
+				}}
+			>
+				<CalendarDays size={18} aria-hidden="true" />
+				{#if customRange}
+					<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent"></span>
+				{/if}
+			</button>
 			<ThemeToggle />
 		</div>
 		{#if !allLayersOff}
-			<div class="border-t border-line-subtle {bounds && mode === 'pins' ? '' : 'pb-0.5'}">{@render chips()}</div>
+			<div class="border-t border-line-subtle {(bounds && mode === 'pins') || customRange ? '' : 'pb-0.5'}">{@render chips()}</div>
 		{/if}
+		{@render rangeRow()}
 		{@render zoneRow()}
 		{#if configProblem || offline || error}
 			<div class="px-1.5 pb-1.5">{@render banner()}</div>
@@ -699,12 +779,52 @@
 					{ value: 'grid', label: t('zones'), icon: Grid3x3 }
 				]}
 			/>
-			<SegmentedControl
-				label={t('time_window')}
-				value={hours}
-				onchange={(value) => (hours = value)}
-				options={TIME_WINDOWS.map((window) => ({ value: window.hours as number, label: t(`s${window.hours}`), mono: true }))}
-			/>
+			<div class="relative flex items-center gap-1.5">
+				<SegmentedControl
+					label={t('time_window')}
+					value={customRange ? -1 : hours}
+					onchange={selectHours}
+					options={TIME_WINDOWS.map((window) => ({ value: window.hours as number, label: t(`s${window.hours}`), mono: true }))}
+				/>
+				<button
+					type="button"
+					aria-label={customRange ? `${t('date_range')}: ${customRangeLabel}` : t('date_range')}
+					aria-haspopup="dialog"
+					aria-expanded={datePickerOpen}
+					aria-pressed={!!customRange}
+					title={customRange ? `${t('date_range')}: ${customRangeLabel}` : t('date_range')}
+					class="press relative grid h-11 w-11 shrink-0 place-items-center rounded-md border transition-colors {customRange || datePickerOpen
+						? 'border-accent bg-[var(--accent-tint-strong)] text-fg-accent'
+						: 'border-line-strong bg-surface-raised text-fg hover:bg-surface-raised-hover'}"
+					onclick={() => {
+						settingsOpen = false;
+						datePickerOpen = !datePickerOpen;
+					}}
+				>
+					<CalendarDays size={18} aria-hidden="true" />
+					{#if customRange}
+						<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent"></span>
+					{/if}
+				</button>
+				{#if datePickerOpen && chrome.desktop}
+					<button
+						type="button"
+						tabindex="-1"
+						aria-label={t('close')}
+						class="fixed inset-0 z-[1] cursor-default"
+						onclick={() => (datePickerOpen = false)}
+					></button>
+					<div class="absolute top-[50px] right-0 z-[2]">
+						<DateRangePicker
+							layout="desktop"
+							value={customRange}
+							onApply={applyDateRange}
+							onClear={clearDateRange}
+							onClose={() => (datePickerOpen = false)}
+						/>
+					</div>
+				{/if}
+			</div>
 			<ThemeToggle />
 			<div class="relative">
 				<button
@@ -713,7 +833,10 @@
 					aria-expanded={settingsOpen}
 					aria-label={t('language')}
 					class="inline-flex h-11 items-center gap-1.5 rounded-md border border-line-strong bg-surface-raised pr-2.5 pl-3 text-label font-bold text-fg hover:bg-surface-raised-hover"
-					onclick={() => (settingsOpen = !settingsOpen)}
+					onclick={() => {
+						datePickerOpen = false;
+						settingsOpen = !settingsOpen;
+					}}
 				>
 					<Globe size={18} /><span class="num">{localeShort}</span><ChevronDown size={16} />
 				</button>
@@ -756,9 +879,18 @@
 				{/if}
 			</div>
 		{/if}
-		{#if bounds && mode === 'pins'}
-			<div class="glass w-fit rounded-[14px] pt-1.5 transition-[margin] duration-200 {sidebarOpen ? 'ml-[372px]' : 'ml-3'}">
-				{@render zoneRow()}
+		{#if customRange || (bounds && mode === 'pins')}
+			<div class="flex flex-wrap items-center gap-2 transition-[margin] duration-200 {sidebarOpen ? 'ml-[372px]' : 'ml-3'}">
+				{#if customRange}
+					<div class="glass w-fit rounded-[14px] pt-1.5">
+						{@render rangeRow()}
+					</div>
+				{/if}
+				{#if bounds && mode === 'pins'}
+					<div class="glass w-fit rounded-[14px] pt-1.5">
+						{@render zoneRow()}
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -770,6 +902,16 @@
 		signedInEmail={data.user?.email ?? null}
 		onOpenMyEvents={data.organizer ? () => openOrganizerSidebar(data.organizer!.user_id) : undefined}
 		onClose={() => (settingsOpen = false)}
+	/>
+{/if}
+
+{#if datePickerOpen && !chrome.desktop}
+	<DateRangePicker
+		layout="mobile"
+		value={customRange}
+		onApply={applyDateRange}
+		onClear={clearDateRange}
+		onClose={() => (datePickerOpen = false)}
 	/>
 {/if}
 

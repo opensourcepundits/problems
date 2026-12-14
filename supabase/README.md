@@ -15,6 +15,7 @@ The app is already deployed and works without them. These scripts switch on rate
 | 4 | [`extra_categories.sql`](extra_categories.sql) | Adds `flood`, `structural_collapse`, and `power_outage` to `incident_category` and updates `create_incident` |
 | 5 | [`event_categories.sql`](event_categories.sql) | Adds `concert`, `opening`, `seasonal_specials`, and `volunteering_opportunity` to `incident_category` and updates `create_incident` |
 | 6 | [`event_accounts.sql`](event_accounts.sql) | Adds invite-only event organizer accounts, privileges, event schedule/contact/precision fields, and organizer sidebar RPCs |
+| 7 | [`date_range_query.sql`](date_range_query.sql) | Extends `get_incidents` with `from_at` / `to_at` so the date range picker queries only events and incidents within that period |
 
 Run 1 then 2: `source_links.sql` builds on the version of `create_incident` from `rate_limits.sql`. `site_alert.sql` can run any time.
 
@@ -94,3 +95,4 @@ For a new Supabase project, run in this order:
 9. `extra_categories.sql`
 10. `event_categories.sql`
 11. `event_accounts.sql`
+12. `date_range_query.sql`

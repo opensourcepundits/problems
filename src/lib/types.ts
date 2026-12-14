@@ -127,6 +127,15 @@ export type TileBounds = {
 	maxLat: number;
 };
 
+export type DateRange = {
+	/** Local calendar dates in YYYY-MM-DD format. */
+	fromDate: string;
+	toDate: string;
+	/** Inclusive ISO-8601 UTC bounds sent to the database. */
+	from: string;
+	to: string;
+};
+
 export type GridFeatureCollection = {
 	type: 'FeatureCollection';
 	features: Array<{
