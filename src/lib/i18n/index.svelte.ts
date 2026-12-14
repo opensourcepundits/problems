@@ -82,7 +82,22 @@ const EXTRA: Record<Locale, Record<string, string>> = {
 		no_organizers_body: 'Invited organizer accounts and their events will appear here.',
 		no_events_yet: 'No events published yet',
 		event_timeline: 'Event timeline',
-		no_events_in_phase: 'No {phase} events for this account.'
+		no_events_in_phase: 'No {phase} events for this account.',
+		date_range: 'Date range',
+		date_range_sub: 'Show map state for this period only',
+		date_from: 'From',
+		date_to: 'To',
+		date_range_invalid: 'End date must be on or after start date.',
+		apply: 'Apply',
+		back_to_live: 'Back to live',
+		today: 'Today',
+		yesterday_preset: 'Yesterday',
+		last_30d: 'Last 30d',
+		this_month: 'This month',
+		prev_month: 'Previous month',
+		next_month: 'Next month',
+		showing_period: 'Showing {range} only',
+		range_active_sub: 'Selected period only'
 	},
 	fr: {
 		need_source: 'lien source',
@@ -160,7 +175,22 @@ const EXTRA: Record<Locale, Record<string, string>> = {
 		no_organizers_body: 'Les comptes invités et leurs événements apparaîtront ici.',
 		no_events_yet: 'Aucun événement publié',
 		event_timeline: 'Chronologie',
-		no_events_in_phase: 'Aucun événement ({phase}) pour ce compte.'
+		no_events_in_phase: 'Aucun événement ({phase}) pour ce compte.',
+		date_range: 'Plage de dates',
+		date_range_sub: 'Afficher la carte uniquement sur cette période',
+		date_from: 'Du',
+		date_to: 'Au',
+		date_range_invalid: 'La date de fin doit être postérieure ou égale au début.',
+		apply: 'Appliquer',
+		back_to_live: 'Retour au direct',
+		today: 'Aujourd’hui',
+		yesterday_preset: 'Hier',
+		last_30d: '30 j',
+		this_month: 'Ce mois',
+		prev_month: 'Mois précédent',
+		next_month: 'Mois suivant',
+		showing_period: 'Période : {range}',
+		range_active_sub: 'Période sélectionnée uniquement'
 	},
 	mfe: {
 		need_source: 'lien sours',
@@ -238,7 +268,22 @@ const EXTRA: Record<Locale, Record<string, string>> = {
 		no_organizers_body: 'Bann kont invite ek zot bann evenman pou paret isi.',
 		no_events_yet: 'Pankor ena evenman',
 		event_timeline: 'Peryod evenman',
-		no_events_in_phase: 'Pena evenman ({phase}) pou sa kont-la.'
+		no_events_in_phase: 'Pena evenman ({phase}) pou sa kont-la.',
+		date_range: 'Swazir dat',
+		date_range_sub: 'Montre lakart zis pou sa peryod-la',
+		date_from: 'Depi',
+		date_to: 'Ziska',
+		date_range_invalid: 'Dat fini bizin apre ouswa parey ar dat komanse.',
+		apply: 'Aplike',
+		back_to_live: 'Retourn an direk',
+		today: 'Zordi',
+		yesterday_preset: 'Yer',
+		last_30d: '30 zour',
+		this_month: 'Sa mwa-la',
+		prev_month: 'Mwa avan',
+		next_month: 'Mwa apre',
+		showing_period: 'Zis {range}',
+		range_active_sub: 'Zis peryod ki swazir'
 	},
 	de: {
 		need_source: 'Quellenlink',
@@ -316,7 +361,22 @@ const EXTRA: Record<Locale, Record<string, string>> = {
 		no_organizers_body: 'Eingeladene Konten und ihre Events erscheinen hier.',
 		no_events_yet: 'Noch keine Events veröffentlicht',
 		event_timeline: 'Zeitverlauf',
-		no_events_in_phase: 'Keine Events ({phase}) für dieses Konto.'
+		no_events_in_phase: 'Keine Events ({phase}) für dieses Konto.',
+		date_range: 'Zeitraum wählen',
+		date_range_sub: 'Kartenstand nur für diesen Zeitraum anzeigen',
+		date_from: 'Von',
+		date_to: 'Bis',
+		date_range_invalid: 'Das Enddatum muss am oder nach dem Startdatum liegen.',
+		apply: 'Anwenden',
+		back_to_live: 'Zurück zu Live',
+		today: 'Heute',
+		yesterday_preset: 'Gestern',
+		last_30d: '30 Tage',
+		this_month: 'Dieser Monat',
+		prev_month: 'Vorheriger Monat',
+		next_month: 'Nächster Monat',
+		showing_period: 'Nur {range}',
+		range_active_sub: 'Nur gewählter Zeitraum'
 	},
 	it: {
 		need_source: 'link alla fonte',
@@ -394,7 +454,22 @@ const EXTRA: Record<Locale, Record<string, string>> = {
 		no_organizers_body: 'Gli account invitati e i loro eventi appariranno qui.',
 		no_events_yet: 'Nessun evento pubblicato',
 		event_timeline: 'Stato eventi',
-		no_events_in_phase: 'Nessun evento ({phase}) per questo account.'
+		no_events_in_phase: 'Nessun evento ({phase}) per questo account.',
+		date_range: 'Intervallo di date',
+		date_range_sub: 'Mostra la mappa solo per questo periodo',
+		date_from: 'Dal',
+		date_to: 'Al',
+		date_range_invalid: 'La data di fine deve essere uguale o successiva all’inizio.',
+		apply: 'Applica',
+		back_to_live: 'Torna al live',
+		today: 'Oggi',
+		yesterday_preset: 'Ieri',
+		last_30d: '30 giorni',
+		this_month: 'Questo mese',
+		prev_month: 'Mese precedente',
+		next_month: 'Mese successivo',
+		showing_period: 'Solo {range}',
+		range_active_sub: 'Solo periodo selezionato'
 	}
 };
 
@@ -481,6 +556,30 @@ export function absoluteTime(iso: string): string {
 
 export function clockTime(date: Date): string {
 	return new Intl.DateTimeFormat(i18n.locale === 'mfe' ? 'fr-MU' : i18n.locale, { timeStyle: 'short' }).format(date);
+}
+
+function parseLocalDate(ymd: string): Date {
+	const [year, month, day] = ymd.split('-').map(Number);
+	return new Date(year, (month || 1) - 1, day || 1);
+}
+
+export function formatDateRange(fromDate: string, toDate: string): string {
+	const locale = i18n.locale === 'mfe' ? 'fr-MU' : i18n.locale;
+	const start = parseLocalDate(fromDate);
+	const end = parseLocalDate(toDate);
+	const currentYear = new Date().getFullYear();
+	const showYear = start.getFullYear() !== currentYear || end.getFullYear() !== currentYear;
+	const fmt = new Intl.DateTimeFormat(locale, {
+		month: 'short',
+		day: 'numeric',
+		...(showYear ? { year: 'numeric' } : {})
+	});
+	if (fromDate === toDate) return fmt.format(start);
+	if (start.getFullYear() === end.getFullYear() && showYear) {
+		const startFmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
+		return `${startFmt.format(start)} – ${fmt.format(end)}`;
+	}
+	return `${fmt.format(start)} – ${fmt.format(end)}`;
 }
 
 /** Decimal comma for fr/de. */

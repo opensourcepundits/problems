@@ -282,6 +282,8 @@ export type Database = {
 					min_lat?: number | null;
 					max_lng?: number | null;
 					max_lat?: number | null;
+					from_at?: string | null;
+					to_at?: string | null;
 				};
 				Returns: {
 					id: string;

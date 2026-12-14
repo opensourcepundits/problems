@@ -9,7 +9,7 @@
 		updated,
 		class: extra = ''
 	}: {
-		state?: 'live' | 'updating' | 'offline' | 'error';
+		state?: 'live' | 'range' | 'updating' | 'offline' | 'error';
 		count?: number;
 		windowLabel: string;
 		updated: string;
@@ -19,10 +19,14 @@
 	const dot = $derived(
 		{
 			live: 'var(--text-success)',
+			range: 'var(--accent)',
 			updating: 'var(--accent)',
 			offline: 'var(--text-warning)',
 			error: 'var(--text-danger)'
 		}[state]
+	);
+	const dotHalo = $derived(
+		state === 'live' ? 'var(--success-tint)' : state === 'range' ? 'var(--accent-tint)' : 'transparent'
 	);
 	const line = $derived(
 		state === 'offline'
@@ -31,10 +35,18 @@
 				? t('could_not_update')
 				: state === 'updating'
 					? t('updating')
-					: t('updated', { t: updated })
+					: state === 'range'
+						? t('range_active_sub')
+						: t('updated', { t: updated })
 	);
 	const lineColor = $derived(
-		state === 'error' ? 'text-fg-danger' : state === 'offline' ? 'text-fg-warning' : 'text-fg-tertiary'
+		state === 'error'
+			? 'text-fg-danger'
+			: state === 'offline'
+				? 'text-fg-warning'
+				: state === 'range'
+					? 'text-fg-accent'
+					: 'text-fg-tertiary'
 	);
 </script>
 
@@ -44,7 +56,7 @@
 	{:else}
 		<span
 			class="h-2 w-2 shrink-0 rounded-full {state === 'live' ? 'live-dot' : ''}"
-			style="background:{dot};box-shadow:0 0 0 3px {state === 'live' ? 'var(--success-tint)' : 'transparent'}"
+			style="background:{dot};box-shadow:0 0 0 3px {dotHalo}"
 		></span>
 	{/if}
 	<div class="min-w-0">

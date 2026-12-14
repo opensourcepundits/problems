@@ -81,23 +81,62 @@ export async function fetchSiteAlert(supabase: Client): Promise<SiteAlert | null
 	return asSiteAlert(data);
 }
 
+function isWithinDateRange(incident: Incident, fromMs: number, toMs: number): boolean {
+	if (Number.isNaN(fromMs) || Number.isNaN(toMs) || fromMs > toMs) return false;
+	const category = incident.is_sos ? 'sos' : incident.category;
+	if (isEventCategory(category) && incident.event_starts_at) {
+		const startMs = new Date(incident.event_starts_at).getTime();
+		const endMs = incident.event_ends_at
+			? new Date(incident.event_ends_at).getTime()
+			: startMs + 3 * 60 * 60 * 1000;
+		return startMs <= toMs && endMs >= fromMs;
+	}
+	const createdMs = new Date(incident.created_at).getTime();
+	return createdMs >= fromMs && createdMs <= toMs;
+}
+
 export async function fetchIncidents(
 	supabase: Client,
 	hours: number,
 	categories: Category[],
-	bounds: TileBounds | null
+	bounds: TileBounds | null,
+	range: { from: string; to: string } | null = null
 ): Promise<Incident[]> {
-	const filters: Database['public']['Functions']['get_incidents']['Args'] = {
+	const baseFilters: Database['public']['Functions']['get_incidents']['Args'] = {
 		hours_back: hours,
 		categories
 	};
 	if (bounds) {
-		filters.min_lng = bounds.minLng;
-		filters.min_lat = bounds.minLat;
-		filters.max_lng = bounds.maxLng;
-		filters.max_lat = bounds.maxLat;
+		baseFilters.min_lng = bounds.minLng;
+		baseFilters.min_lat = bounds.minLat;
+		baseFilters.max_lng = bounds.maxLng;
+		baseFilters.max_lat = bounds.maxLat;
 	}
-	const { data, error } = await supabase.rpc('get_incidents', filters);
+
+	if (!range) {
+		const { data, error } = await supabase.rpc('get_incidents', baseFilters);
+		if (error) throw new Error(message(error, 'Could not load incidents.'));
+		return (data ?? []).map(asIncident);
+	}
+
+	const rangedFilters: Database['public']['Functions']['get_incidents']['Args'] = {
+		...baseFilters,
+		from_at: range.from,
+		to_at: range.to
+	};
+	let { data, error } = await supabase.rpc('get_incidents', rangedFilters);
+	if (error?.code === 'PGRST202') {
+		// Older DB schema without date_range_query.sql: widen hours_back up to 90d and filter locally.
+		const fromMs = new Date(range.from).getTime();
+		const toMs = new Date(range.to).getTime();
+		const fallbackHours = Math.min(2160, Math.max(1, Math.ceil((Date.now() - fromMs) / 3600000) + 1));
+		({ data, error } = await supabase.rpc('get_incidents', {
+			...baseFilters,
+			hours_back: fallbackHours
+		}));
+		if (error) throw new Error(message(error, 'Could not load incidents.'));
+		return (data ?? []).map(asIncident).filter((incident) => isWithinDateRange(incident, fromMs, toMs));
+	}
 	if (error) throw new Error(message(error, 'Could not load incidents.'));
 	return (data ?? []).map(asIncident);
 }
